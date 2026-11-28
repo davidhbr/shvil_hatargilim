@@ -481,7 +481,7 @@
     S.attempts = 0;
     S.usedHint = false;
     S.busy = false;
-    S.stepTree = null; S.stepHist = []; S.stepSel = null;
+    S.stepTree = null; S.stepHist = []; S.stepSel = null; S.col = null;
     const q = S.q;
     const canSteps = !q.choices && q.expr && StepCalc.parse(q.expr, MathGen.parseAnswer);
     const im = TOUCH ? 'none' : 'decimal';
@@ -554,13 +554,14 @@
     const maxLen = () => (target && target.classList.contains('draft-line') ? 40 : 14);
     $('panel').querySelectorAll('.key[data-k]').forEach(k => {
       k.onclick = () => {
+        if (target && target.classList.contains('cell')) { if (/^\d$/.test(k.dataset.k)) cellType(target, k.dataset.k); return; }
         if (!target || target.value.length >= maxLen()) return;
         const t = target.classList.contains('draft-line') ? k.dataset.k : k.dataset.k.trim() || ' ';
         edit((v, a, b) => ({ v: v.slice(0, a) + t + v.slice(b), c: a + t.length }));
       };
     });
     $('panel').querySelector('.key[data-act="del"]').onclick = () =>
-      edit((v, a, b) => a !== b ? { v: v.slice(0, a) + v.slice(b), c: a } : { v: v.slice(0, Math.max(0, a - 1)) + v.slice(a), c: Math.max(0, a - 1) });
+      (target && target.classList.contains('cell')) ? cellDel(target) : edit((v, a, b) => a !== b ? { v: v.slice(0, a) + v.slice(b), c: a } : { v: v.slice(0, Math.max(0, a - 1)) + v.slice(a), c: Math.max(0, a - 1) });
     $('btn-help').onclick = () => showFeedback('hint',
       'אפשר לכתוב: מספר שלם (<b dir="ltr">12</b>), שלילי (<b dir="ltr">-5</b>), עשרוני (<b dir="ltr">2.5</b>), שבר (<b dir="ltr">3/4</b>) או מספר מעורב עם רווח (<b dir="ltr">1 1/2</b>).');
 
@@ -588,23 +589,32 @@
   function toggleSteps() {
     const box = $('steps');
     if (!box.hidden) { box.hidden = true; $('btn-steps').classList.remove('on'); S.setTarget($('ans')); return; }
-    if (!S.stepTree) { S.stepTree = StepCalc.parse(S.q.expr, MathGen.parseAnswer); S.stepHist = []; S.stepSel = null; }
+    if (!S.stepTree) {
+      S.stepTree = StepCalc.parse(S.q.expr, MathGen.parseAnswer); S.stepHist = []; S.stepSel = null; S.col = null;
+      if (StepCalc.ready(S.stepTree)) S.stepSel = S.stepTree.id;   // a single operation → already selected
+    }
     box.hidden = false;
     $('btn-steps').classList.add('on');
-    renderSteps('בחרו פעולה לחישוב (לחיצה על הסימן שלה) 👆');
+    renderSteps(S.stepSel ? 'חשבו וכתבו את התוצאה — או פתרו במאונך ✏️' : 'בחרו פעולה לחישוב (לחיצה על הסימן שלה) 👆');
   }
   function renderSteps(msg, kind = '') {
     const box = $('steps'), t = S.stepTree;
     const sel = S.stepSel && StepCalc.find(t, S.stepSel);
     const done = StepCalc.isNum(t);
+    const colM = sel && sel.t === 'bin' && StepCalc.isNum(sel.a) && StepCalc.isNum(sel.b) && Column.build(sel.op, sel.a.raw, sel.b.raw);
+    const colOpen = sel && S.col && S.col.id === sel.id;
     box.innerHTML = `
       <div class="st-head"><b>🧮 שלב אחר שלב</b>
         <span><button class="st-mini" id="st-undo" ${S.stepHist.length ? '' : 'disabled'} title="ביטול צעד">↶ ביטול</button>
         <button class="st-mini" id="st-close" title="סגירה">✕</button></span></div>
       <div class="st-expr" dir="ltr">${StepCalc.render(t, sel ? sel.id : null)}</div>
-      ${sel ? `<div class="st-ask" dir="ltr"><span class="st-q">${StepCalc.plain(sel)} =</span>
+      ${colOpen ? `<div class="st-col">${Column.render(S.col.m)}</div>
+          <div class="st-col-actions"><button class="btn small" id="col-ok">✔ בדיקת התרגיל</button>
+          <button class="st-mini" id="col-back">חזרה לחישוב בראש</button></div>`
+        : sel ? `<div class="st-ask" dir="ltr"><span class="st-q">${StepCalc.plain(sel)} =</span>
           <input id="step-in" class="kt" type="text" inputmode="${TOUCH ? 'none' : 'decimal'}" autocomplete="off">
-          <button class="btn small" id="st-ok">✔</button></div>` : ''}
+          <button class="btn small" id="st-ok">✔</button>
+          ${colM ? '<button class="btn ghost small col-btn" id="st-col">✏️ במאונך</button>' : ''}</div>` : ''}
       <div class="st-msg ${kind}" id="st-msg">${msg || ''}</div>`;
     box.querySelectorAll('.sop, .snum').forEach(b => { b.onclick = () => pickStep(+b.dataset.id); });
     $('st-close').onclick = () => toggleSteps();
@@ -613,8 +623,27 @@
       S.stepTree = S.stepHist.pop(); S.stepSel = null; sfx.click();
       renderSteps('הצעד האחרון בוטל.');
     };
-    if (sel) {
+    if (colOpen) {
+      const grid = box.querySelector('.colgrid');
+      grid.querySelectorAll('.cell').forEach(c => {
+        c.value = S.col.vals[c.dataset.cid] || '';
+        if (S.col.bad && S.col.bad.includes(c.dataset.cid)) c.classList.add('bad');
+        c.addEventListener('focus', () => S.setTarget(c));
+        c.addEventListener('input', () => { const d = (c.value.match(/\d/g) || []).pop() || ''; c.value = ''; if (d) cellType(c, d); else S.col.vals[c.dataset.cid] = ''; });
+        c.addEventListener('keydown', e => { if (e.key === 'Backspace' && !c.value) { e.preventDefault(); cellDel(c); } if (e.key === 'Enter') colCheck(); });
+      });
+      $('col-ok').onclick = colCheck;
+      $('col-back').onclick = () => { S.col = null; sfx.click(); renderSteps('חשבו וכתבו את התוצאה.'); };
+      const first = grid.querySelector(`.cell[data-cid="${S.col.m.order.find(id => !S.col.vals[id]) || S.col.m.order[0]}"]`);
+      if (first) { S.setTarget(first); if (!TOUCH) first.focus({ preventScroll: true }); }
+    } else if (sel) {
       const si = $('step-in');
+      if ($('st-col')) $('st-col').onclick = () => {
+        sfx.click();
+        S.col = { id: sel.id, m: Column.build(sel.op, sel.a.raw, sel.b.raw), vals: {}, bad: null };
+        renderSteps(S.col.m.kind === 'div' ? 'כתבו את ספרות המנה למעלה, משמאל לימין. הריבועים הקטנים — לשארית (לא חובה).'
+          : 'כתבו את התוצאה ספרה אחר ספרה, מימין לשמאל. הריבועים הקטנים למעלה — לנשיאה (לא חובה).');
+      };
       si.addEventListener('focus', () => S.setTarget(si));
       si.addEventListener('keydown', e => { if (e.key === 'Enter') doStep(); });
       $('st-ok').onclick = doStep;
@@ -665,18 +694,61 @@
     if (!same) {
       sfx.bad();
       si.classList.remove('shake'); void si.offsetWidth; si.classList.add('shake');
-      let cost = '';
-      if (S.usedHint !== true) { S.usedHint = true; cost = '<br><small>⚠️ טעות בשלב — הניקוד בשאלה הזאת יהיה כמו עם רמז.</small>'; }
       $('st-msg').className = 'st-msg bad';
-      $('st-msg').innerHTML = `לא מדויק — בדקו שוב את ${'<span dir="ltr">' + StepCalc.plain(n) + '</span>'}${cost}`;
+      $('st-msg').innerHTML = `לא מדויק — בדקו שוב את ${'<span dir="ltr">' + StepCalc.plain(n) + '</span>'}${stepPenalty()}`;
       si.select();
       return;
     }
+    applyStep(raw);
+  }
+  // a wrong step costs like a hint — once per question
+  function stepPenalty() {
+    if (S.usedHint === true) return '';
+    S.usedHint = true;
+    return '<br><small>⚠️ טעות בשלב — הניקוד בשאלה הזאת יהיה כמו עם רמז.</small>';
+  }
+  function applyStep(raw) {
     sfx.good();
+    const t = S.stepTree;
     S.stepHist.push(t);
     S.stepTree = StepCalc.replace(t, S.stepSel, raw, MathGen.parseAnswer);
-    S.stepSel = null;
+    S.stepSel = null; S.col = null;
     renderSteps(StepCalc.isNum(S.stepTree) ? '' : '✔ נכון! בחרו את הפעולה הבאה.', 'good');
+  }
+
+  // ---------- ✏️ במאונך (calcul posé) ----------
+  function cellType(c, d) {
+    if (!S.col || c.disabled) return;
+    c.value = d;
+    c.classList.remove('bad');
+    S.col.vals[c.dataset.cid] = d;
+    c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop');
+    const order = S.col.m.order, i = order.indexOf(c.dataset.cid);
+    if (i >= 0 && i < order.length - 1) {
+      const nx = $('steps').querySelector(`.cell[data-cid="${order[i + 1]}"]`);
+      if (nx) { S.setTarget(nx); if (!TOUCH) nx.focus({ preventScroll: true }); }
+    }
+  }
+  function cellDel(c) {
+    if (!S.col || c.disabled) return;
+    if (c.value) { c.value = ''; S.col.vals[c.dataset.cid] = ''; return; }
+    const order = S.col.m.order, i = order.indexOf(c.dataset.cid);
+    if (i > 0) {
+      const pv = $('steps').querySelector(`.cell[data-cid="${order[i - 1]}"]`);
+      if (pv) { pv.value = ''; S.col.vals[pv.dataset.cid] = ''; S.setTarget(pv); if (!TOUCH) pv.focus({ preventScroll: true }); }
+    }
+  }
+  function colCheck() {
+    if (!S.col || S.busy) return;
+    const r = Column.check(S.col.m, id => S.col.vals[id] || '');
+    const msg = $('st-msg');
+    if (r.ok) { applyStep(S.col.m.res); return; }
+    if (r.incomplete) { msg.className = 'st-msg warn'; msg.textContent = 'השלימו את שורת התוצאה ואז בדקו.'; return; }
+    sfx.bad();
+    S.col.bad = r.wrong;
+    $('steps').querySelectorAll('.colgrid .cell').forEach(c => c.classList.toggle('bad', r.wrong.includes(c.dataset.cid)));
+    msg.className = 'st-msg bad';
+    msg.innerHTML = `יש ספרות שגויות (מסומנות באדום) — תקנו ובדקו שוב.${r.partialWrong ? '<br><small>גם באחת משורות הביניים יש טעות.</small>' : ''}${stepPenalty()}`;
   }
 
   // ---------- 📝 טיוטה ----------
@@ -845,7 +917,7 @@
     const inp = $('ans');
     if (inp) inp.disabled = true;
     ['btn-check', 'btn-hint'].forEach(id => { const b = $(id); if (b) b.disabled = true; });
-    $('panel').querySelectorAll('.key, .choice, .sop, .snum, #st-ok, #step-in, #st-undo, #btn-steps, #btn-draft, .draft-line, #dr-new').forEach(b => { b.disabled = true; });
+    $('panel').querySelectorAll('.key, .choice, .sop, .snum, #st-ok, #step-in, #st-undo, #btn-steps, #btn-draft, .draft-line, #dr-new, .cell, #col-ok, #col-back, #st-col').forEach(b => { b.disabled = true; });
   }
   function setActions(html) { $('actions').innerHTML = html; }
 

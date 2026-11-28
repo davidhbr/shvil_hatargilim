@@ -1,10 +1,10 @@
 // Service worker — offline support.
 // Strategy: NETWORK FIRST (always the latest version when online), cache as offline fallback.
 // Bump VERSION on every release (cleans old caches).
-const VERSION = 'shvil-1.6';
+const VERSION = 'shvil-1.7';
 const FILES = [
   './', 'index.html', 'style.css', 'manifest.webmanifest',
-  'js/questions.js', 'js/steps.js', 'js/map.js', 'js/scene3d.js', 'js/game.js',
+  'js/questions.js', 'js/steps.js', 'js/column.js', 'js/map.js', 'js/scene3d.js', 'js/game.js',
   'fonts/fonts.css', 'fonts/rubik-hebrew.woff2', 'fonts/rubik-latin.woff2',
   'icons/favicon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
   'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png'

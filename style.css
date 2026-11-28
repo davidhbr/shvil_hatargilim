@@ -393,3 +393,36 @@ h1 { margin: 4px 0 4px; font-size: 40px; font-weight: 900; color: var(--forest-7
 .keypad.kp-off { display: none; }
 .kp-ops { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(6, 1fr); gap: 7px; }
 .kp-ops[hidden] { display: none; }
+
+/* ---------- ✏️ במאונך (calcul posé) ---------- */
+.col-btn { padding: 6px 10px; font-size: 14px; }
+.st-col { display: flex; justify-content: center; margin: 8px 0 4px; overflow-x: auto; }
+.colgrid {
+  --cw: 34px; --symw: 30px;
+  display: inline-flex; flex-direction: column; padding: 8px 10px; border-radius: 12px;
+  background-color: #fff; background-image: linear-gradient(#e8f0fb 1px, transparent 1px), linear-gradient(90deg, #e8f0fb 1px, transparent 1px);
+  background-size: var(--cw) var(--cw); font-family: 'Rubik', sans-serif;
+}
+.crow { display: grid; align-items: center; }
+.crow.line { border-bottom: 3px solid var(--forest-700); padding-bottom: 2px; margin-bottom: 4px; }
+.cc { width: var(--cw); height: 40px; display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 600; color: var(--ink); position: relative; }
+.cc.sym { width: var(--symw); color: var(--forest-700); font-weight: 700; }
+.cc.dot { width: var(--cw); font-weight: 900; }
+.cc.faint { color: #b9c6bd; }
+.crow.carry .cc { height: 26px; }
+.cell {
+  width: calc(var(--cw) - 4px); height: 36px; padding: 0; text-align: center; font: 700 22px 'Rubik', sans-serif;
+  border: 2px solid #cfe3d3; border-radius: 8px; background: #f7fbf6; color: var(--forest-900); outline: none; caret-color: transparent;
+}
+.cell.carry { width: 22px; height: 22px; font-size: 13px; border-width: 1.5px; border-style: dashed; color: var(--accent); background: transparent; }
+.cell.part { background: #fbfaf3; }
+.cell.kt-on { border-color: var(--accent); background: #fff4e6; }
+.cell.bad { border-color: var(--bad); background: #fdecea; color: var(--bad); }
+.cell.pop { animation: inpPop .15s; }
+.cell:disabled { opacity: .7; }
+/* division — "בית" */
+.colgrid.div { --symw: 50px; }
+.colgrid.div .crow.quot .cc:not(.sym) { border-bottom: 3px solid var(--forest-700); }
+.colgrid.div .crow.house .cc.sym { border-right: 3px solid var(--forest-700); justify-content: flex-end; padding-right: 8px; box-sizing: border-box; font-size: 22px; }
+.rem-wrap .cell.rem { position: absolute; left: -9px; top: 8px; width: 17px; height: 19px; font-size: 11px; border-radius: 5px; z-index: 1; background: #fff; }
+.st-col-actions { display: flex; justify-content: center; gap: 8px; align-items: center; flex-wrap: wrap; }
