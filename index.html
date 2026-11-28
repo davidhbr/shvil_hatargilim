@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>שביל המספרים</title>
+  <meta name="theme-color" content="#2f7d4f">
+  <meta name="description" content="הרפתקת חשבון ביער הקסום — תרגול לגילאי 11–13">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="שביל המספרים">
+  <link rel="stylesheet" href="fonts/fonts.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- מסך פתיחה -->
+  <section id="screen-start" class="screen active">
+    <div class="start-bg"></div>
+    <div class="start-card">
+      <div class="logo">🌲🧭🌳</div>
+      <h1>שביל המספרים</h1>
+      <p class="tagline">הרפתקה ביער הקסום — בכל צומת מחכה חידה, ורק מי שפותר ממשיך!</p>
+
+      <h2>בחרו דמות</h2>
+      <div class="avatars" id="avatars"></div>
+
+      <h2>בחרו רמה</h2>
+      <div class="age-cards">
+        <button class="age-card" data-age="11">
+          <span class="age-num">11</span>
+          <span class="age-title">גיל 11</span>
+          <span class="age-desc">כפל, חילוק, שברים, אחוזים, בעיות מילוליות ועוד</span>
+        </button>
+        <button class="age-card" data-age="13">
+          <span class="age-num">13</span>
+          <span class="age-title">גיל 13</span>
+          <span class="age-desc">משוואות, יחס, פיתגורס, חזקות, מערכות משוואות ועוד</span>
+        </button>
+      </div>
+      <div class="best" id="best"></div>
+    </div>
+  </section>
+
+  <!-- מסך משחק -->
+  <section id="screen-game" class="screen">
+    <header class="hud">
+      <div class="hud-row">
+        <button class="icon-btn" id="btn-home" title="לתפריט">🏠</button>
+        <div class="hearts" id="hearts"></div>
+        <div class="score"><span id="score">0</span>⭐</div>
+        <div class="gems"><span id="gems">0</span>💎</div>
+        <div class="feathers" id="feathers"></div>
+        <div class="streak" id="streak"></div>
+        <button class="icon-btn" id="btn-map" title="מפה">🗺️</button>
+        <button class="icon-btn" id="btn-sound" title="צליל">🔊</button>
+      </div>
+      <div class="progress-wrap">
+        <div class="forest-name" id="forest-name"></div>
+        <div class="progress"><div class="progress-fill" id="progress-fill"></div><div class="progress-hero" id="progress-hero">🧒</div><div class="progress-goal" id="progress-goal">🧌</div></div>
+      </div>
+    </header>
+
+    <div id="scene" class="scene">
+      <canvas id="cv"></canvas>
+      <div class="bubble" id="bubble"></div>
+    </div>
+
+    <main id="panel" class="panel"></main>
+  </section>
+
+  <!-- מסך סיום -->
+  <section id="screen-end" class="screen">
+    <div class="end-card" id="end-card"></div>
+  </section>
+
+  <div id="fx"></div>
+</div>
+
+<script src="js/questions.js"></script>
+<script src="js/map.js"></script>
+<script src="js/scene3d.js"></script>
+<script src="js/game.js"></script>
+<script>
+  // PWA: offline service worker + back-button support (only when served over http/https; skipped in the APK / file://)
+  if (/^https?:$/.test(location.protocol)) {
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+    }
+    // Android back / swipe-back in the installed app: route to the in-game handler instead of closing.
+    history.replaceState({ root: true }, '');
+    history.pushState({ trap: true }, '');
+    window.addEventListener('popstate', () => {
+      if (window.handleBack && window.handleBack()) history.pushState({ trap: true }, '');
+      else history.back();
+    });
+  }
+</script>
+</body>
+</html>

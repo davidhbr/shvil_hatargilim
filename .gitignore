@@ -1,0 +1,6 @@
+# Private / not part of the website
+CLAUDE.md
+.claude/
+android/
+dist/
+_*.html
