@@ -103,11 +103,11 @@ const MathGen = (() => {
     do { r = R(ri(1, maxD - 1), ri(minD, maxD)); } while (r.d === 1 || r.n >= r.d);
     return r;
   }
-  const fo = r => ({ v: r, html: F(r.n, r.d) });           // שבר → אובייקט תצוגה
-  const wo = w => ({ v: R(w), html: String(w) });          // שלם → אובייקט תצוגה
+  const fo = r => ({ v: r, html: F(r.n, r.d), dsl: `{${r.n}/${r.d}}` });           // שבר → אובייקט תצוגה
+  const wo = w => ({ v: R(w), html: String(w), dsl: String(w) });          // שלם → אובייקט תצוגה
   function rm(maxW, maxD) {                                // מספר מעורב
     const w = ri(1, maxW), f = rp(maxD);
-    return { v: R(w * f.d + f.n, f.d), html: `${w}${F(f.n, f.d)}`, mixed: true };
+    return { v: R(w * f.d + f.n, f.d), html: `${w}${F(f.n, f.d)}`, dsl: `{${w} ${f.n}/${f.d}}`, mixed: true };
   }
   const impHTML = r => Fx(r.n, r.d); // שבר מדומה
 
@@ -135,13 +135,13 @@ const MathGen = (() => {
           : `${a} × ${b} = ${a * b}`;
       }
       text = `כמה זה ${M(`${a} × ${b}`)} ?`;
-      return { topic: 'כפל', text, answer: ans, hint: 'פרקו את אחד המספרים לעשרות ויחידות, כפלו כל חלק בנפרד וחברו.', solution: M(sol) };
+      return { topic: 'כפל', text, expr: `${a} × ${b}`, answer: ans, hint: 'פרקו את אחד המספרים לעשרות ויחידות, כפלו כל חלק בנפרד וחברו.', solution: M(sol) };
     }
     let a10; do { a10 = ri(11, 99); } while (a10 % 10 === 0);
     b = ri(4, 30);
     ans = R(a10 * b, 10);
     return {
-      topic: 'כפל', text: `כמה זה ${M(`${dec(a10, 1)} × ${b}`)} ?`, answer: ans,
+      topic: 'כפל', text: `כמה זה ${M(`${dec(a10, 1)} × ${b}`)} ?`, expr: `${dec(a10, 1)} × ${b}`, answer: ans,
       hint: 'כפלו בלי הנקודה העשרונית, ואז החזירו אותה: ספרה אחת אחרי הנקודה.',
       solution: `${M(`${a10} × ${b} = ${a10 * b}`)}, ואז מזיזים את הנקודה ספרה אחת: ${M(decStr(ans))}`
     };
@@ -153,7 +153,7 @@ const MathGen = (() => {
       let a; do { a = ri(11, 99); } while (a % b === 0);
       const ans = R(a, b);
       return {
-        topic: 'חילוק', text: `כמה זה ${M(`${a} ÷ ${b}`)} ?<div class="note">אפשר לענות במספר עשרוני או בשבר</div>`, answer: ans,
+        topic: 'חילוק', text: `כמה זה ${M(`${a} ÷ ${b}`)} ?<div class="note">אפשר לענות במספר עשרוני או בשבר</div>`, expr: `${a} ÷ ${b}`, answer: ans,
         hint: 'כשנשארת שארית — ממשיכים לחלק אחרי הנקודה העשרונית (מוסיפים אפסים).',
         solution: M(`${a} ÷ ${b} = ${rHTML(ans)} = ${decStr(ans)}`)
       };
@@ -161,7 +161,7 @@ const MathGen = (() => {
     const rg = { 1: [[3, 9], [3, 12]], 2: [[3, 9], [13, 40]], 3: [[4, 9], [41, 199]], 4: [[11, 25], [12, 45]] }[d];
     const b = ri(...rg[0]), q = ri(...rg[1]), a = b * q;
     return {
-      topic: 'חילוק', text: `כמה זה ${M(`${a} ÷ ${b}`)} ?`, answer: R(q),
+      topic: 'חילוק', text: `כמה זה ${M(`${a} ÷ ${b}`)} ?`, expr: `${a} ÷ ${b}`, answer: R(q),
       hint: d <= 2 ? `חשבו: איזה מספר כפול ${b} נותן ${a}?` : 'חלקו בחילוק ארוך: ספרה אחר ספרה משמאל לימין.',
       solution: `${M(`${a} ÷ ${b} = ${q}`)} &nbsp;כי&nbsp; ${M(`${q} × ${b} = ${a}`)}`
     };
@@ -178,7 +178,7 @@ const MathGen = (() => {
     const mixed = A.mixed || B.mixed;
     const raw = Fx(A.v.n * B.v.n, A.v.d * B.v.d);
     return {
-      topic: 'כפל שברים', text: `כמה זה ${M(`${A.html} × ${B.html}`)} ?`, answer: ans,
+      topic: 'כפל שברים', text: `כמה זה ${M(`${A.html} × ${B.html}`)} ?`, expr: `${A.dsl} × ${B.dsl}`, answer: ans,
       hint: (mixed ? 'קודם הופכים מספר מעורב לשבר מדומה. ' : '') + 'כופלים מונה במונה ומכנה במכנה, ואז מצמצמים.',
       solution: M(`${A.html} × ${B.html} = ${mixed ? `${impHTML(A.v)} × ${impHTML(B.v)} = ` : ''}${raw} = ${ansHTML(ans)}`)
     };
@@ -195,7 +195,7 @@ const MathGen = (() => {
     const mixed = A.mixed || B.mixed;
     const recip = Fx(B.v.d, B.v.n);
     return {
-      topic: 'חילוק שברים', text: `כמה זה ${M(`${A.html} ÷ ${B.html}`)} ?`, answer: ans,
+      topic: 'חילוק שברים', text: `כמה זה ${M(`${A.html} ÷ ${B.html}`)} ?`, expr: `${A.dsl} ÷ ${B.dsl}`, answer: ans,
       hint: (mixed ? 'קודם הופכים מספר מעורב לשבר מדומה. ' : '') + 'לחלק בשבר = לכפול בשבר ההופכי (הופכים את המחלק "על הראש").',
       solution: M(`${A.html} ÷ ${B.html} = ${impHTML(A.v)} × ${recip} = ${Fx(A.v.n * B.v.d, A.v.d * B.v.n)} = ${ansHTML(ans)}`)
     };
@@ -240,9 +240,10 @@ const MathGen = (() => {
     let ans = parts[0].v;
     ops.forEach((op, i) => { ans = op === '+' ? rAdd(ans, parts[i + 1].v) : rSub(ans, parts[i + 1].v); });
     const expr = parts.map(p => p.html).reduce((acc, h, i) => acc + ` ${ops[i - 1]} ` + h);
+    const dsl = parts.map(p => p.dsl).reduce((acc, h, i) => acc + ` ${ops[i - 1]} ` + h);
     const { s, tot, L } = addSolution(parts.map(p => p.v), ops);
     return {
-      topic: 'חיבור וחיסור שברים', text: `כמה זה ${M(expr)} ?`, answer: ans,
+      topic: 'חיבור וחיסור שברים', text: `כמה זה ${M(expr)} ?`, expr: dsl, answer: ans,
       hint: 'מביאים למכנה משותף, ואז מחברים/מחסרים רק את המונים.',
       solution: M(`${expr} = ${s} = ${F(tot, L)} = ${ansHTML(ans)}`)
     };
@@ -260,7 +261,7 @@ const MathGen = (() => {
     else if (t === 6) { const a = ri(3, 12), e = ri(1, 6), c = e + ri(1, 6), b = ri(2, 8); expr = `${sup(a, 2)} + ${b} × (${c} − ${e})`; ans = a * a + b * (c - e); sol = `${a * a} + ${b} × ${c - e} = ${a * a} + ${b * (c - e)} = ${ans}`; }
     else { const a = ri(5, 12), b = ri(2, 6), c = ri(2, 6), e = ri(1, 20); if (a * a <= b * c) return g11.orderOps(d); expr = `${sup(a, 2)} − ${b} × ${c} + ${e}`; ans = a * a - b * c + e; sol = `${a * a} − ${b * c} + ${e} = ${ans}`; }
     return {
-      topic: 'סדר פעולות', text: `כמה זה ${M(expr)} ?`, answer: R(ans),
+      topic: 'סדר פעולות', text: `כמה זה ${M(expr)} ?`, expr, answer: R(ans),
       hint: 'קודם סוגריים, אחר כך חזקות, אחר כך כפל וחילוק, ובסוף חיבור וחיסור.',
       solution: M(`${expr} = ${sol}`)
     };
@@ -286,7 +287,7 @@ const MathGen = (() => {
       expr = `${dec(a, 1)} ÷ ${dec(b, 1)}`; ans = R(q);
       hint = 'כפלו את שני המספרים ב-10 כדי להיפטר מהנקודה — התוצאה לא משתנה!';
     }
-    return { topic: 'מספרים עשרוניים', text: `כמה זה ${M(expr)} ?`, answer: ans, hint, solution: M(`${expr} = ${decStr(ans)}`) };
+    return { topic: 'מספרים עשרוניים', text: `כמה זה ${M(expr)} ?`, expr, answer: ans, hint, solution: M(`${expr} = ${decStr(ans)}`) };
   };
 
   g11.compare = d => {
@@ -432,7 +433,7 @@ const MathGen = (() => {
     const a = ri(2, 15), b = a + ri(1, 15), c = ri(1, 10);
     const expr = `${a} − ${b} + ${c}`;
     const ans = a - b + c;
-    return { topic: 'מספרים שליליים', text: `כמה זה ${M(expr)} ?`, answer: R(ans),
+    return { topic: 'מספרים שליליים', text: `כמה זה ${M(expr)} ?`, expr, answer: R(ans),
       hint: 'דמיינו ציר מספרים: מתחילים ב-' + a + ', הולכים שמאלה ' + b + ' צעדים, ואז ימינה ' + c + '.', solution: M(`${expr} = ${num(a - b)} + ${c} = ${num(ans)}`) };
   };
 
@@ -613,21 +614,21 @@ const MathGen = (() => {
   g13.powers = d => {
     if (d === 1) {
       const a = ri(2, 15);
-      if (Math.random() < 0.5) return { topic: 'חזקות ושורשים', text: `כמה זה ${M(sup(a, 2))} ?`, answer: R(a * a), hint: `${sup(a, 2)} = ${a} × ${a}`, solution: M(`${a} × ${a} = ${a * a}`) };
-      return { topic: 'חזקות ושורשים', text: `כמה זה ${M(`√${a * a}`)} ?`, answer: R(a), hint: `איזה מספר כפול עצמו נותן ${a * a}?`, solution: M(`${a} × ${a} = ${a * a}`) + ` ולכן התשובה ${a}` };
+      if (Math.random() < 0.5) return { topic: 'חזקות ושורשים', text: `כמה זה ${M(sup(a, 2))} ?`, expr: sup(a, 2), answer: R(a * a), hint: `${sup(a, 2)} = ${a} × ${a}`, solution: M(`${a} × ${a} = ${a * a}`) };
+      return { topic: 'חזקות ושורשים', text: `כמה זה ${M(`√${a * a}`)} ?`, expr: `√${a * a}`, answer: R(a), hint: `איזה מספר כפול עצמו נותן ${a * a}?`, solution: M(`${a} × ${a} = ${a * a}`) + ` ולכן התשובה ${a}` };
     }
     if (d === 2) {
       const [b, e] = pick([[2, ri(3, 10)], [3, ri(2, 5)], [ri(4, 6), 3], [10, ri(2, 6)], [5, 3]]);
-      return { topic: 'חזקות ושורשים', text: `כמה זה ${M(sup(b, e))} ?`, answer: R(b ** e), hint: `כפלו את ${b} בעצמו ${e} פעמים.`, solution: M(`${Array(e).fill(b).join(' × ')} = ${b ** e}`) };
+      return { topic: 'חזקות ושורשים', text: `כמה זה ${M(sup(b, e))} ?`, expr: sup(b, e), answer: R(b ** e), hint: `כפלו את ${b} בעצמו ${e} פעמים.`, solution: M(`${Array(e).fill(b).join(' × ')} = ${b ** e}`) };
     }
     if (d === 3) {
       const k = ri(0, 2);
       if (k === 0) { const a = ri(2, 5), e = ri(2, 4); const ans = (-a) ** e;
-        return { topic: 'חזקות ושורשים', text: `כמה זה ${M(sup(`(${MINUS}${a})`, e))} ?`, answer: R(ans), hint: 'שלילי בחזקה זוגית ← חיובי. בחזקה אי-זוגית ← שלילי.', solution: M(`${Array(e).fill(`(${MINUS}${a})`).join(' × ')} = ${num(ans)}`) }; }
+        return { topic: 'חזקות ושורשים', text: `כמה זה ${M(sup(`(${MINUS}${a})`, e))} ?`, expr: sup(`(${MINUS}${a})`, e), answer: R(ans), hint: 'שלילי בחזקה זוגית ← חיובי. בחזקה אי-זוגית ← שלילי.', solution: M(`${Array(e).fill(`(${MINUS}${a})`).join(' × ')} = ${num(ans)}`) }; }
       if (k === 1) { const a = ri(2, 9);
-        return { topic: 'חזקות ושורשים', text: `כמה זה ${M(`${MINUS}${sup(a, 2)}`)} ? <div class="note">שימו לב — אין סוגריים!</div>`, answer: R(-a * a), hint: 'בלי סוגריים, החזקה חלה רק על המספר — המינוס נשאר בחוץ.', solution: M(`${MINUS}(${a} × ${a}) = ${num(-a * a)}`) }; }
+        return { topic: 'חזקות ושורשים', text: `כמה זה ${M(`${MINUS}${sup(a, 2)}`)} ? <div class="note">שימו לב — אין סוגריים!</div>`, expr: `${MINUS}${sup(a, 2)}`, answer: R(-a * a), hint: 'בלי סוגריים, החזקה חלה רק על המספר — המינוס נשאר בחוץ.', solution: M(`${MINUS}(${a} × ${a}) = ${num(-a * a)}`) }; }
       const a = ri(2, 9), b = ri(2, 9);
-      return { topic: 'חזקות ושורשים', text: `כמה זה ${M(`√${a * a} + ${sup(b, 2)}`)} ?`, answer: R(a + b * b), hint: 'חשבו כל חלק בנפרד.', solution: M(`${a} + ${b * b} = ${a + b * b}`) };
+      return { topic: 'חזקות ושורשים', text: `כמה זה ${M(`√${a * a} + ${sup(b, 2)}`)} ?`, expr: `√${a * a} + ${sup(b, 2)}`, answer: R(a + b * b), hint: 'חשבו כל חלק בנפרד.', solution: M(`${a} + ${b * b} = ${a + b * b}`) };
     }
     if (d === 4) {
       const b = pick([2, 3, 5, 7, 'a']), m = ri(2, 9), n = ri(2, 7), k = ri(0, 2);
@@ -638,24 +639,24 @@ const MathGen = (() => {
     }
     const a = ri(2, 3), e = ri(2, 4), b = ri(2, 5), s = ri(2, 12);
     const ans = a ** e * b * b - s;
-    return { topic: 'חזקות ושורשים', text: `כמה זה ${M(`${sup(a, e)} × ${sup(b, 2)} − √${s * s}`)} ?`, answer: R(ans), hint: 'חשבו קודם את החזקות והשורש, אחר כך כפל, ובסוף חיסור.', solution: M(`${a ** e} × ${b * b} − ${s} = ${a ** e * b * b} − ${s} = ${num(ans)}`) };
+    return { topic: 'חזקות ושורשים', text: `כמה זה ${M(`${sup(a, e)} × ${sup(b, 2)} − √${s * s}`)} ?`, expr: `${sup(a, e)} × ${sup(b, 2)} − √${s * s}`, answer: R(ans), hint: 'חשבו קודם את החזקות והשורש, אחר כך כפל, ובסוף חיסור.', solution: M(`${a ** e} × ${b * b} − ${s} = ${a ** e * b * b} − ${s} = ${num(ans)}`) };
   };
 
   g13.negatives = d => {
     if (d === 1) {
       const a = ri(2, 20), b = ri(2, 20);
       const v = pick([[`${MINUS}${a} + ${b}`, -a + b], [`${a} − ${a + b}`, -b], [`${MINUS}${a} − ${b}`, -a - b]]);
-      return { topic: 'מספרים מכוונים', text: `כמה זה ${M(v[0])} ?`, answer: R(v[1]), hint: 'חשבו על ציר המספרים: פלוס ← ימינה, מינוס ← שמאלה.', solution: M(`${v[0]} = ${num(v[1])}`) };
+      return { topic: 'מספרים מכוונים', text: `כמה זה ${M(v[0])} ?`, expr: v[0], answer: R(v[1]), hint: 'חשבו על ציר המספרים: פלוס ← ימינה, מינוס ← שמאלה.', solution: M(`${v[0]} = ${num(v[1])}`) };
     }
     if (d === 2) {
       const a = ri(2, 12), b = ri(2, 12);
       const v = pick([[`(${MINUS}${a}) × (${MINUS}${b})`, a * b], [`(${MINUS}${a}) × ${b}`, -a * b], [`(${MINUS}${a * b}) ÷ ${b}`, -a], [`(${MINUS}${a * b}) ÷ (${MINUS}${a})`, b], [`${a} − (${MINUS}${b})`, a + b]]);
-      return { topic: 'מספרים מכוונים', text: `כמה זה ${M(v[0])} ?`, answer: R(v[1]), hint: 'מינוס כפול מינוס = פלוס. מינוס כפול פלוס = מינוס. "מינוס מינוס" הופך לפלוס.', solution: M(`${v[0]} = ${num(v[1])}`) };
+      return { topic: 'מספרים מכוונים', text: `כמה זה ${M(v[0])} ?`, expr: v[0], answer: R(v[1]), hint: 'מינוס כפול מינוס = פלוס. מינוס כפול פלוס = מינוס. "מינוס מינוס" הופך לפלוס.', solution: M(`${v[0]} = ${num(v[1])}`) };
     }
     const a = ri(2, 6), b = ri(1, 5), c = b + ri(1, 8), e = ri(1, 9);
     const ans = -a * (b - c) - e;
     const expr = `${MINUS}${a} × (${b} − ${c}) + (${MINUS}${e})`;
-    return { topic: 'מספרים מכוונים', text: `כמה זה ${M(expr)} ?`, answer: R(ans), hint: 'קודם סוגריים, שימו לב לסימנים.', solution: M(`${MINUS}${a} × (${num(b - c)}) − ${e} = ${-a * (b - c)} − ${e} = ${num(ans)}`) };
+    return { topic: 'מספרים מכוונים', text: `כמה זה ${M(expr)} ?`, expr, answer: R(ans), hint: 'קודם סוגריים, שימו לב לסימנים.', solution: M(`${MINUS}${a} × (${num(b - c)}) − ${e} = ${-a * (b - c)} − ${e} = ${num(ans)}`) };
   };
 
   g13.percentChange = d => {
@@ -685,23 +686,23 @@ const MathGen = (() => {
   g13.evalExpr = d => {
     if (d === 2) {
       const a = ri(2, 9), b = nz(-10, 10), x = ri(1, 10);
-      return { topic: 'ביטויים אלגבריים', text: `מה ערך הביטוי ${M(lin(a, b))} כאשר ${M(`${X} = ${x}`)} ?`, answer: R(a * x + b), hint: 'הציבו את המספר במקום x.', solution: M(`${a} × ${x} ${b > 0 ? '+' : '−'} ${Math.abs(b)} = ${num(a * x + b)}`) };
+      return { topic: 'ביטויים אלגבריים', text: `מה ערך הביטוי ${M(lin(a, b))} כאשר ${M(`${X} = ${x}`)} ?`, expr: `${a} × ${x} ${b > 0 ? '+' : '−'} ${Math.abs(b)}`, answer: R(a * x + b), hint: 'הציבו את המספר במקום x.', solution: M(`${a} × ${x} ${b > 0 ? '+' : '−'} ${Math.abs(b)} = ${num(a * x + b)}`) };
     }
     if (d === 3) {
       const a = ri(2, 4), b = ri(1, 6), x = ri(-5, -1);
       const ans = a * x * x - b * x;
-      return { topic: 'ביטויים אלגבריים', text: `מה ערך הביטוי ${M(`${a}${X}<sup>2</sup> − ${b}${X}`)} כאשר ${M(`${X} = ${num(x)}`)} ?`, answer: R(ans),
+      return { topic: 'ביטויים אלגבריים', text: `מה ערך הביטוי ${M(`${a}${X}<sup>2</sup> − ${b}${X}`)} כאשר ${M(`${X} = ${num(x)}`)} ?`, expr: `${a} × ${sup(`(${num(x)})`, 2)} − ${b} × (${num(x)})`, answer: R(ans),
         hint: 'הציבו בסוגריים! (−3)² = 9.', solution: M(`${a} × (${num(x)})<sup>2</sup> − ${b} × (${num(x)}) = ${a * x * x} + ${-b * x} = ${num(ans)}`) };
     }
     if (d === 4) {
       const a = ri(-5, 6), b = ri(-5, 6);
       const ans = 3 * a - 2 * b + a * b;
-      return { topic: 'ביטויים אלגבריים', text: `מה ערך הביטוי ${M('3<i>a</i> − 2<i>b</i> + <i>ab</i>')} כאשר ${M(`<i>a</i> = ${num(a)} , <i>b</i> = ${num(b)}`)} ?`, answer: R(ans),
+      return { topic: 'ביטויים אלגבריים', text: `מה ערך הביטוי ${M('3<i>a</i> − 2<i>b</i> + <i>ab</i>')} כאשר ${M(`<i>a</i> = ${num(a)} , <i>b</i> = ${num(b)}`)} ?`, expr: `3 × ${par(a)} − 2 × ${par(b)} + ${par(a)} × ${par(b)}`, answer: R(ans),
         hint: 'הציבו כל משתנה בסוגריים, ושימו לב לסימנים.', solution: M(`3·${par(a)} − 2·${par(b)} + ${par(a)}·${par(b)} = ${num(3 * a)} ${-2 * b >= 0 ? '+' : '−'} ${Math.abs(2 * b)} ${a * b >= 0 ? '+' : '−'} ${Math.abs(a * b)} = ${num(ans)}`) };
     }
     const x = ri(-5, 6), y = ri(-5, 6);
     const ans = (x - y) ** 2 - x * y;
-    return { topic: 'ביטויים אלגבריים', text: `מה ערך הביטוי ${M(`(${X} − ${Y})<sup>2</sup> − ${X}${Y}`)} כאשר ${M(`${X} = ${num(x)} , ${Y} = ${num(y)}`)} ?`, answer: R(ans),
+    return { topic: 'ביטויים אלגבריים', text: `מה ערך הביטוי ${M(`(${X} − ${Y})<sup>2</sup> − ${X}${Y}`)} כאשר ${M(`${X} = ${num(x)} , ${Y} = ${num(y)}`)} ?`, expr: `${sup(`(${num(x)} − ${par(y)})`, 2)} − ${par(x)} × ${par(y)}`, answer: R(ans),
       hint: 'קודם הסוגריים, אחר כך החזקה.', solution: M(`(${num(x - y)})<sup>2</sup> − (${num(x * y)}) = ${(x - y) ** 2} ${x * y > 0 ? '−' : '+'} ${Math.abs(x * y)} = ${num(ans)}`) };
   };
 

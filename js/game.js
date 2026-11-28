@@ -481,19 +481,25 @@
     S.attempts = 0;
     S.usedHint = false;
     S.busy = false;
+    S.stepTree = null; S.stepHist = []; S.stepSel = null;
     const q = S.q;
-    const answerUI = q.choices
+    const canSteps = !q.choices && q.expr && StepCalc.parse(q.expr, MathGen.parseAnswer);
+    const im = TOUCH ? 'none' : 'decimal';
+    const answerUI = (q.choices
       ? `<div class="choices">${q.choices.map((c, i) => `<button class="choice" data-i="${i}">${c}</button>`).join('')}</div>`
       : `<div class="answer-row">
-           <input id="ans" type="text" inputmode="${TOUCH ? 'none' : 'decimal'}" autocomplete="off" placeholder="התשובה שלך">
+           <input id="ans" type="text" inputmode="${im}" autocomplete="off" placeholder="התשובה שלך">
            <button class="btn" id="btn-check">בדיקה ✔</button>
-         </div>
-         <div class="keypad" dir="ltr">
+         </div>`)
+      + `<div class="keypad${q.choices ? ' kp-off' : ''}" id="keypad" dir="ltr">
            ${['7','8','9','⌫','4','5','6','/','1','2','3','-','0','.',' ','?'].map(k =>
              k === '⌫' ? '<button class="key fn" data-act="del" aria-label="מחיקה">⌫</button>'
              : k === '?' ? '<button class="key fn help" id="btn-help" aria-label="איך לכתוב?">?</button>'
              : k === ' ' ? '<button class="key fn small" data-k=" " title="רווח (למספר מעורב)">רווח</button>'
              : `<button class="key${/\d/.test(k) ? ' digit' : ' fn'}" data-k="${k}">${k === '-' ? '−' : k}</button>`).join('')}
+           <div class="kp-ops" id="kp-ops" hidden>
+             ${['+', '×', '÷', '(', ')', '='].map(k => `<button class="key fn" data-k=" ${k} ">${k}</button>`).join('')}
+           </div>
          </div>`;
     $('panel').innerHTML = `
       <div class="qcard" id="qcard">
@@ -502,47 +508,214 @@
         ${ctx.timer ? '<div class="timer"><div id="timer-fill"></div><span id="timer-num"></span></div>' : ''}
         <div class="qtext">${q.text}</div>
         ${q.fig || ''}
+        <div class="tool steps" id="steps" hidden></div>
+        <div class="tool draft" id="draft" hidden></div>
         ${answerUI}
         <div class="feedback" id="feedback"></div>
         <div class="actions" id="actions">
           <button class="btn ghost small" id="btn-hint">${S.feathers ? `🪶 רמז חינם (${S.feathers})` : '💡 רמז'}</button>
+          <span class="tool-btns">
+            ${canSteps ? '<button class="btn ghost small" id="btn-steps">🧮 שלב אחר שלב</button>' : ''}
+            <button class="btn ghost small" id="btn-draft">📝 טיוטה</button>
+          </span>
         </div>
       </div>`;
+    S.hintShown = false;
     $('btn-hint').onclick = () => {
-      if (S.usedHint) return;
-      if (S.feathers > 0) { S.feathers--; S.usedHint = 'free'; renderHud(); }
-      else S.usedHint = true;
+      if (S.hintShown) return;
+      S.hintShown = true;
+      if (S.usedHint !== true) {           // a wrong step already "paid" for the hint
+        if (S.feathers > 0) { S.feathers--; S.usedHint = 'free'; renderHud(); }
+        else S.usedHint = true;
+      }
       showFeedback('hint', `💡 ${q.hint}`);
       $('btn-hint').disabled = true;
     };
+
+    // ---- keypad: types into the active field (answer / step result / draft line) ----
+    let target = $('ans');
+    const setTarget = el => {
+      target = el;
+      $('panel').querySelectorAll('.kt').forEach(x => x.classList.toggle('kt-on', x === el));
+      $('kp-ops').hidden = !(el && el.classList.contains('draft-line'));
+    };
+    S.setTarget = setTarget;
+    const edit = (fn) => {
+      const inp = target;
+      if (!inp || inp.disabled || !document.body.contains(inp)) return;
+      const v = inp.value;
+      const focused = document.activeElement === inp;
+      const a = focused ? (inp.selectionStart ?? v.length) : v.length, b = focused ? (inp.selectionEnd ?? v.length) : v.length;
+      const r = fn(v, a, b);
+      inp.value = r.v;
+      inp.focus({ preventScroll: true }); inp.setSelectionRange(r.c, r.c);
+      inp.classList.remove('pop'); void inp.offsetWidth; inp.classList.add('pop');
+    };
+    const maxLen = () => (target && target.classList.contains('draft-line') ? 40 : 14);
+    $('panel').querySelectorAll('.key[data-k]').forEach(k => {
+      k.onclick = () => {
+        if (!target || target.value.length >= maxLen()) return;
+        const t = target.classList.contains('draft-line') ? k.dataset.k : k.dataset.k.trim() || ' ';
+        edit((v, a, b) => ({ v: v.slice(0, a) + t + v.slice(b), c: a + t.length }));
+      };
+    });
+    $('panel').querySelector('.key[data-act="del"]').onclick = () =>
+      edit((v, a, b) => a !== b ? { v: v.slice(0, a) + v.slice(b), c: a } : { v: v.slice(0, Math.max(0, a - 1)) + v.slice(a), c: Math.max(0, a - 1) });
+    $('btn-help').onclick = () => showFeedback('hint',
+      'אפשר לכתוב: מספר שלם (<b dir="ltr">12</b>), שלילי (<b dir="ltr">-5</b>), עשרוני (<b dir="ltr">2.5</b>), שבר (<b dir="ltr">3/4</b>) או מספר מעורב עם רווח (<b dir="ltr">1 1/2</b>).');
+
     if (q.choices) {
       $('panel').querySelectorAll('.choice').forEach(b => { b.onclick = () => submitChoice(+b.dataset.i, b); });
+      target = null;
     } else {
       const inp = $('ans');
+      inp.classList.add('kt');
       // במחשב — פוקוס מיידי + מקלדת רגילה; בטלפון — רק המקלדת שעל המסך (בלי מקלדת המערכת)
       // (inputmode="none" מסתיר את מקלדת המערכת, אבל מקלדת פיזית עדיין עובדת)
       if (!TOUCH) inp.focus({ preventScroll: true });
+      inp.addEventListener('focus', () => setTarget(inp));
       inp.addEventListener('keydown', e => { if (e.key === 'Enter') submit(); });
       $('btn-check').onclick = submit;
-      const edit = (fn) => {
-        if (inp.disabled) return;
-        const v = inp.value;
-        const focused = document.activeElement === inp;
-        const a = focused ? (inp.selectionStart ?? v.length) : v.length, b = focused ? (inp.selectionEnd ?? v.length) : v.length;
-        const r = fn(v, a, b);
-        inp.value = r.v;
-        inp.focus({ preventScroll: true }); inp.setSelectionRange(r.c, r.c);
-        inp.classList.remove('pop'); void inp.offsetWidth; inp.classList.add('pop');
-      };
-      $('panel').querySelectorAll('.key[data-k]').forEach(k => {
-        k.onclick = () => { if (inp.value.length < 14) edit((v, a, b) => ({ v: v.slice(0, a) + k.dataset.k + v.slice(b), c: a + 1 })); };
-      });
-      $('panel').querySelector('.key[data-act="del"]').onclick = () =>
-        edit((v, a, b) => a !== b ? { v: v.slice(0, a) + v.slice(b), c: a } : { v: v.slice(0, Math.max(0, a - 1)) + v.slice(a), c: Math.max(0, a - 1) });
-      $('btn-help').onclick = () => showFeedback('hint',
-        'אפשר לכתוב: מספר שלם (<b dir="ltr">12</b>), שלילי (<b dir="ltr">-5</b>), עשרוני (<b dir="ltr">2.5</b>), שבר (<b dir="ltr">3/4</b>) או מספר מעורב עם רווח (<b dir="ltr">1 1/2</b>).');
     }
+    if (canSteps) $('btn-steps').onclick = () => { sfx.click(); toggleSteps(); };
+    $('btn-draft').onclick = () => { sfx.click(); toggleDraft(); };
     if (ctx.timer) startTimer(ctx.timer);
+  }
+
+  // ---------- 🧮 שלב אחר שלב ----------
+  // The expression is shown with tappable operations; the player computes one at a time.
+  // A wrong step costs like a hint (once per question). Steps never cost hearts.
+  function toggleSteps() {
+    const box = $('steps');
+    if (!box.hidden) { box.hidden = true; $('btn-steps').classList.remove('on'); S.setTarget($('ans')); return; }
+    if (!S.stepTree) { S.stepTree = StepCalc.parse(S.q.expr, MathGen.parseAnswer); S.stepHist = []; S.stepSel = null; }
+    box.hidden = false;
+    $('btn-steps').classList.add('on');
+    renderSteps('בחרו פעולה לחישוב (לחיצה על הסימן שלה) 👆');
+  }
+  function renderSteps(msg, kind = '') {
+    const box = $('steps'), t = S.stepTree;
+    const sel = S.stepSel && StepCalc.find(t, S.stepSel);
+    const done = StepCalc.isNum(t);
+    box.innerHTML = `
+      <div class="st-head"><b>🧮 שלב אחר שלב</b>
+        <span><button class="st-mini" id="st-undo" ${S.stepHist.length ? '' : 'disabled'} title="ביטול צעד">↶ ביטול</button>
+        <button class="st-mini" id="st-close" title="סגירה">✕</button></span></div>
+      <div class="st-expr" dir="ltr">${StepCalc.render(t, sel ? sel.id : null)}</div>
+      ${sel ? `<div class="st-ask" dir="ltr"><span class="st-q">${StepCalc.plain(sel)} =</span>
+          <input id="step-in" class="kt" type="text" inputmode="${TOUCH ? 'none' : 'decimal'}" autocomplete="off">
+          <button class="btn small" id="st-ok">✔</button></div>` : ''}
+      <div class="st-msg ${kind}" id="st-msg">${msg || ''}</div>`;
+    box.querySelectorAll('.sop, .snum').forEach(b => { b.onclick = () => pickStep(+b.dataset.id); });
+    $('st-close').onclick = () => toggleSteps();
+    $('st-undo').onclick = () => {
+      if (!S.stepHist.length || S.busy) return;
+      S.stepTree = S.stepHist.pop(); S.stepSel = null; sfx.click();
+      renderSteps('הצעד האחרון בוטל.');
+    };
+    if (sel) {
+      const si = $('step-in');
+      si.addEventListener('focus', () => S.setTarget(si));
+      si.addEventListener('keydown', e => { if (e.key === 'Enter') doStep(); });
+      $('st-ok').onclick = doStep;
+      S.setTarget(si);
+      if (!TOUCH) si.focus({ preventScroll: true });
+    } else S.setTarget($('ans'));
+    if (done && $('ans') && !S.busy) {
+      $('ans').value = t.raw;
+      $('st-msg').className = 'st-msg good';
+      $('st-msg').innerHTML = `סיימתם את כל השלבים! התוצאה <b dir="ltr">${StepCalc.numHTML(t.raw)}</b> הועתקה לתשובה — לחצו <b>בדיקה ✔</b>`;
+    }
+  }
+  function pickStep(id) {
+    if (S.busy) return;
+    const t = S.stepTree, n = StepCalc.find(t, id);
+    if (!n) return;
+    if (StepCalc.isNum(n)) {
+      S.stepSel = id; sfx.click();
+      renderSteps('כתבו את המספר בצורה אחרת (למשל: שבר מדומה, צמצום, עשרוני).');
+      return;
+    }
+    if (!StepCalc.ready(n)) {
+      const b = StepCalc.blocker(t, id);
+      tone(260, 0.08, 'triangle', 0, 0.06);
+      S.stepSel = null;
+      renderSteps(`✋ עוד לא! ${b ? b.msg : ''}`, 'warn');
+      if (b && b.nextId) {
+        const el = $('steps').querySelector(`.sop[data-id="${b.nextId}"]`);
+        if (el) { el.classList.add('nudge'); }
+      }
+      return;
+    }
+    S.stepSel = id; sfx.click();
+    renderSteps('חשבו את החלק המסומן וכתבו את התוצאה.');
+  }
+  function doStep() {
+    if (S.busy) return;
+    const t = S.stepTree, n = StepCalc.find(t, S.stepSel), si = $('step-in');
+    if (!n || !si) return;
+    const raw = si.value.trim();
+    const v = MathGen.parseAnswer(raw);
+    if (!raw || !v) { $('st-msg').className = 'st-msg warn'; $('st-msg').textContent = 'כתבו מספר, שבר (3/4) או מספר מעורב (1 1/2).'; return; }
+    const want = StepCalc.value(n);
+    const same = want && v.n === want.n && v.d === want.d;
+    if (StepCalc.isNum(n) && same && raw.replace(/\s+/g, ' ') === n.raw) {
+      $('st-msg').className = 'st-msg warn'; $('st-msg').textContent = 'זה אותו מספר 🙂 נסו לכתוב אותו בצורה אחרת.'; return;
+    }
+    if (!same) {
+      sfx.bad();
+      si.classList.remove('shake'); void si.offsetWidth; si.classList.add('shake');
+      let cost = '';
+      if (S.usedHint !== true) { S.usedHint = true; cost = '<br><small>⚠️ טעות בשלב — הניקוד בשאלה הזאת יהיה כמו עם רמז.</small>'; }
+      $('st-msg').className = 'st-msg bad';
+      $('st-msg').innerHTML = `לא מדויק — בדקו שוב את ${'<span dir="ltr">' + StepCalc.plain(n) + '</span>'}${cost}`;
+      si.select();
+      return;
+    }
+    sfx.good();
+    S.stepHist.push(t);
+    S.stepTree = StepCalc.replace(t, S.stepSel, raw, MathGen.parseAnswer);
+    S.stepSel = null;
+    renderSteps(StepCalc.isNum(S.stepTree) ? '' : '✔ נכון! בחרו את הפעולה הבאה.', 'good');
+  }
+
+  // ---------- 📝 טיוטה ----------
+  // free notes typed with the keypad (+ × ÷ ( ) = row). Nothing is computed for the player.
+  function toggleDraft() {
+    const box = $('draft');
+    if (!box.hidden) {
+      box.hidden = true; $('btn-draft').classList.remove('on');
+      if (S.q.choices) $('keypad').classList.add('kp-off');
+      S.setTarget($('ans'));
+      return;
+    }
+    box.hidden = false;
+    $('btn-draft').classList.add('on');
+    $('keypad').classList.remove('kp-off');
+    if (!box.firstChild) {
+      box.innerHTML = `<div class="st-head"><b>📝 טיוטה</b><span>
+          <button class="st-mini" id="dr-new">↵ שורה חדשה</button><button class="st-mini" id="dr-close">✕</button></span></div>
+        <div class="dr-lines" id="dr-lines"></div>`;
+      $('dr-new').onclick = () => addDraftLine();
+      $('dr-close').onclick = () => toggleDraft();
+      addDraftLine();
+    } else {
+      const lines = box.querySelectorAll('.draft-line');
+      S.setTarget(lines[lines.length - 1]);
+    }
+  }
+  function addDraftLine() {
+    const wrap = $('dr-lines');
+    if (wrap.children.length >= 8) return;
+    const inp = document.createElement('input');
+    inp.className = 'draft-line kt';
+    inp.type = 'text'; inp.dir = 'ltr'; inp.autocomplete = 'off';
+    inp.setAttribute('inputmode', TOUCH ? 'none' : 'text');
+    inp.addEventListener('focus', () => S.setTarget(inp));
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') addDraftLine(); });
+    wrap.appendChild(inp);
+    S.setTarget(inp);
+    if (!TOUCH) inp.focus({ preventScroll: true });
   }
 
   // ---------- טיימר (גשר) ----------
@@ -672,7 +845,7 @@
     const inp = $('ans');
     if (inp) inp.disabled = true;
     ['btn-check', 'btn-hint'].forEach(id => { const b = $(id); if (b) b.disabled = true; });
-    $('panel').querySelectorAll('.key, .choice').forEach(b => { b.disabled = true; });
+    $('panel').querySelectorAll('.key, .choice, .sop, .snum, #st-ok, #step-in, #st-undo, #btn-steps, #btn-draft, .draft-line, #dr-new').forEach(b => { b.disabled = true; });
   }
   function setActions(html) { $('actions').innerHTML = html; }
 
@@ -807,4 +980,6 @@
 
   Scene3D.init($('cv'));
   renderStart();
+  // testing hook (dev mode only: index.html#dev=…)
+  if (/dev=/.test(location.hash)) window.__dev = { S, startGame, askQuestion };
 })();
