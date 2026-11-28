@@ -1,6 +1,8 @@
 'use strict';
 (() => {
   const $ = id => document.getElementById(id);
+  // טלפון/טאבלט: מקלדת מספרים בתוך המשחק במקום מקלדת המערכת
+  const TOUCH = (navigator.maxTouchPoints || 0) > 0 || !!(window.matchMedia && window.matchMedia('(any-pointer: coarse)').matches);
   const pick = a => a[Math.floor(Math.random() * a.length)];
   const store = {
     get(k, def) { try { const v = localStorage.getItem(k); return v == null ? def : JSON.parse(v); } catch { return def; } },
@@ -399,16 +401,15 @@
     const answerUI = q.choices
       ? `<div class="choices">${q.choices.map((c, i) => `<button class="choice" data-i="${i}">${c}</button>`).join('')}</div>`
       : `<div class="answer-row">
-           <input id="ans" type="text" inputmode="decimal" autocomplete="off" placeholder="התשובה שלך">
+           <input id="ans" type="text" inputmode="${TOUCH ? 'none' : 'decimal'}" autocomplete="off" placeholder="התשובה שלך">
            <button class="btn" id="btn-check">בדיקה ✔</button>
          </div>
-         <div class="keys">
-           <button class="key" data-k="/" title="קו שבר">/</button>
-           <button class="key" data-k="-" title="מינוס">−</button>
-           <button class="key" data-k="." title="נקודה עשרונית">.</button>
-           <button class="key wide" data-k=" " title="רווח (למספר מעורב)">רווח</button>
-           <span class="spacer"></span>
-           <button class="key wide" id="btn-help">❔ איך לכתוב?</button>
+         <div class="keypad" dir="ltr">
+           ${['7','8','9','⌫','4','5','6','/','1','2','3','-','0','.',' ','?'].map(k =>
+             k === '⌫' ? '<button class="key fn" data-act="del" aria-label="מחיקה">⌫</button>'
+             : k === '?' ? '<button class="key fn help" id="btn-help" aria-label="איך לכתוב?">?</button>'
+             : k === ' ' ? '<button class="key fn small" data-k=" " title="רווח (למספר מעורב)">רווח</button>'
+             : `<button class="key${/\d/.test(k) ? ' digit' : ' fn'}" data-k="${k}">${k === '-' ? '−' : k}</button>`).join('')}
          </div>`;
     $('panel').innerHTML = `
       <div class="qcard" id="qcard">
@@ -434,21 +435,26 @@
       $('panel').querySelectorAll('.choice').forEach(b => { b.onclick = () => submitChoice(+b.dataset.i, b); });
     } else {
       const inp = $('ans');
-      // במחשב — פוקוס מיידי; בטלפון לא פותחים מקלדת לפני שהילד קרא את השאלה
-      if (window.matchMedia && window.matchMedia('(pointer: fine)').matches) inp.focus({ preventScroll: true });
-      inp.addEventListener('focus', () => setTimeout(() => {
-        try { $('actions').scrollIntoView({ behavior: 'smooth', block: 'end' }); } catch { /* ignore */ }
-      }, 350));
+      // במחשב — פוקוס מיידי + מקלדת רגילה; בטלפון — רק המקלדת שעל המסך (בלי מקלדת המערכת)
+      // (inputmode="none" מסתיר את מקלדת המערכת, אבל מקלדת פיזית עדיין עובדת)
+      if (!TOUCH) inp.focus({ preventScroll: true });
       inp.addEventListener('keydown', e => { if (e.key === 'Enter') submit(); });
       $('btn-check').onclick = submit;
+      const edit = (fn) => {
+        if (inp.disabled) return;
+        const v = inp.value;
+        const focused = document.activeElement === inp;
+        const a = focused ? (inp.selectionStart ?? v.length) : v.length, b = focused ? (inp.selectionEnd ?? v.length) : v.length;
+        const r = fn(v, a, b);
+        inp.value = r.v;
+        inp.focus({ preventScroll: true }); inp.setSelectionRange(r.c, r.c);
+        inp.classList.remove('pop'); void inp.offsetWidth; inp.classList.add('pop');
+      };
       $('panel').querySelectorAll('.key[data-k]').forEach(k => {
-        k.onclick = () => {
-          const s = inp.selectionStart ?? inp.value.length, e2 = inp.selectionEnd ?? inp.value.length;
-          inp.value = inp.value.slice(0, s) + k.dataset.k + inp.value.slice(e2);
-          inp.focus();
-          inp.setSelectionRange(s + 1, s + 1);
-        };
+        k.onclick = () => { if (inp.value.length < 14) edit((v, a, b) => ({ v: v.slice(0, a) + k.dataset.k + v.slice(b), c: a + 1 })); };
       });
+      $('panel').querySelector('.key[data-act="del"]').onclick = () =>
+        edit((v, a, b) => a !== b ? { v: v.slice(0, a) + v.slice(b), c: a } : { v: v.slice(0, Math.max(0, a - 1)) + v.slice(a), c: Math.max(0, a - 1) });
       $('btn-help').onclick = () => showFeedback('hint',
         'אפשר לכתוב: מספר שלם (<b dir="ltr">12</b>), שלילי (<b dir="ltr">-5</b>), עשרוני (<b dir="ltr">2.5</b>), שבר (<b dir="ltr">3/4</b>) או מספר מעורב עם רווח (<b dir="ltr">1 1/2</b>).');
     }
@@ -497,7 +503,7 @@
     const res = MathGen.check(S.q, inp.value);
     if (res === null) {
       showFeedback('hint', inp.value.trim() ? '🤔 לא הבנתי את התשובה. כתבו מספר, שבר (כמו 3/4) או מספר מעורב (כמו 1 1/2).' : 'כתבו תשובה בתיבה 🙂');
-      inp.focus();
+      inp.focus({ preventScroll: true });
       return;
     }
     handleResult(res);
