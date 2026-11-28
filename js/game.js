@@ -108,8 +108,51 @@
   }
   function flashMsg(text) { $('best').innerHTML = text; setTimeout(renderStart, 3500); }
   document.querySelectorAll('.age-card').forEach(btn => {
-    btn.onclick = () => { sfx.click(); startGame(+btn.dataset.age); };
+    btn.onclick = () => { sfx.click(); S.age = +btn.dataset.age; renderForests(); show('screen-forests'); };
   });
+
+  // ---------- התקדמות ובחירת יער ----------
+  // נשמר לכל גיל בנפרד: כמה יערות פתוחים + השיא בכל יער
+  function getProg(age) {
+    const p = store.get('prog' + age, null) || {};
+    return { unlocked: Math.max(1, Math.min(FORESTS.length, p.unlocked || 1)), best: p.best || {} };
+  }
+  function forestCompleted(age, forest, pts) {
+    const p = getProg(age);
+    p.unlocked = Math.min(FORESTS.length, Math.max(p.unlocked, forest + 2));
+    p.best[forest] = Math.max(p.best[forest] || 0, pts);
+    store.set('prog' + age, p);
+  }
+  function renderForests() {
+    const p = getProg(S.age);
+    const done = Object.keys(p.best).length;
+    $('forests-title').textContent = `בחרו יער — גיל ${S.age}`;
+    $('forests-sub').textContent = `${done} מתוך ${FORESTS.length} יערות הושלמו · 💎 ${S.totalGems}`;
+    $('forest-list').innerHTML = FORESTS.map((f, i) => {
+      const t = Scene3D.THEMES[i % Scene3D.THEMES.length];
+      const locked = i >= p.unlocked, best = p.best[i];
+      const bg = `linear-gradient(180deg, ${t.sky[0]}, ${t.sky[1]} 52%, ${t.treeLine} 53%, ${t.grass[0]} 70%, ${t.grass[1]})`;
+      const status = locked ? '🔒 נפתח אחרי ניצחון ביער הקודם'
+        : best != null ? `✅ הושלם · שיא ${best} ⭐` : '▶ פתוח — יוצאים לדרך!';
+      return `<button class="forest-card${locked ? ' locked' : ''}${best != null ? ' done' : ''}" data-i="${i}" ${locked ? 'aria-disabled="true"' : ''}>
+        <span class="fc-scene" style="background:${bg}"><span class="fc-boss">${locked ? '🔒' : f.boss}</span></span>
+        <span class="fc-body"><span class="fc-num">יער ${i + 1}</span><b class="fc-name">${f.name}</b>
+          <span class="fc-level">${'⭐'.repeat(Math.min(5, i + 1))}</span><span class="fc-status">${status}</span></span>
+      </button>`;
+    }).join('');
+    $('forest-list').querySelectorAll('.forest-card').forEach(c => {
+      c.onclick = () => {
+        const i = +c.dataset.i;
+        if (i >= getProg(S.age).unlocked) {
+          tone(200, 0.1, 'square', 0, 0.05);
+          $('forests-sub').textContent = `🔒 קודם צריך לנצח את ${FORESTS[i - 1].bossName} ב${FORESTS[i - 1].name}`;
+          return;
+        }
+        sfx.click(); startGame(S.age, i);
+      };
+    });
+  }
+  $('btn-forests-back').onclick = () => { sfx.click(); renderStart(); show('screen-start'); };
 
   // ---------- HUD ----------
   function renderHud() {
@@ -180,9 +223,9 @@
   }
 
   // ---------- התחלה ----------
-  function startGame(age) {
+  function startGame(age, forest = 0) {
     Object.assign(S, {
-      age, forest: 0, score: 0, forestStartScore: 0, hearts: MAX_HEARTS, streak: 0, gems: 0, feathers: 0,
+      age, forest, score: 0, forestStartScore: 0, hearts: MAX_HEARTS, streak: 0, gems: 0, feathers: 0,
       recent: [], stats: {}, answered: 0, correct: 0,
     });
     beginForest();
@@ -371,6 +414,7 @@
     Scene3D.setEncounter('🏆');
     S.score += 100;
     addGems(3);
+    forestCompleted(S.age, S.forest, S.score - S.forestStartScore);
     sfx.win(); burst(40);
     renderHud();
     say('ניצחנו!!! 🎉', 3500);
@@ -650,11 +694,12 @@
     const weak = rows.filter(([, v]) => v.ok < v.total).map(([k]) => k).slice(0, 3);
     const table = rows.map(([k, v]) => `<tr><td>${k}</td><td>${v.ok}/${v.total}</td><td><div class="bar"><div style="width:${100 * v.ok / v.total}%"></div></div></td></tr>`).join('');
     const f = FORESTS[S.forest % FORESTS.length];
-    const nextName = FORESTS[(S.forest + 1) % FORESTS.length].name;
+    const hasNext = S.forest + 1 < FORESTS.length;
+    const nextName = hasNext ? FORESTS[S.forest + 1].name : '';
     $('end-card').innerHTML = `
       <div class="big">${won ? '🏡🎉' : '💔🌲'}</div>
       <h2>${won ? `יצאתם מ${f.name}!` : 'נגמרו הלבבות...'}</h2>
-      <p>${won ? `ניצחתם את ${f.bossName} — כל הכבוד!` : 'לא נורא! כל טעות היא הזדמנות ללמוד. נסו שוב!'}${newBest ? '<br>🏆 <b>שיא חדש!</b>' : ''}</p>
+      <p>${won ? `ניצחתם את ${f.bossName} — כל הכבוד!${hasNext ? `<br>🔓 ${nextName} נפתח!` : '<br>👑 עברתם את כל היערות! אלופי המספרים!'}` : 'לא נורא! כל טעות היא הזדמנות ללמוד. נסו שוב!'}${newBest ? '<br>🏆 <b>שיא חדש!</b>' : ''}</p>
       <div class="stats">
         <div class="stat"><b>${S.score}</b><span>נקודות</span></div>
         <div class="stat"><b>${S.gems}</b><span>💎 יהלומים</span></div>
@@ -664,18 +709,20 @@
       ${weak.length ? `<div class="practice">📚 כדאי לתרגל עוד: <b>${weak.join(', ')}</b></div>` : (S.answered ? '<div class="practice">🌟 מושלם! לא הייתה אף טעות סופית.</div>' : '')}
       ${table ? `<table class="topic-table"><tr><th>נושא</th><th>הצלחות</th><th></th></tr>${table}</table>` : ''}
       <div class="end-actions">
-        ${won ? `<button class="btn orange" id="end-next">ליער הבא: ${nextName} ➜</button>`
+        ${won ? (hasNext ? `<button class="btn orange" id="end-next">ליער הבא: ${nextName} ➜</button>` : '')
               : `<button class="btn orange" id="end-retry">נסו שוב את היער 🔄</button>`}
+        <button class="btn ghost" id="end-forests">🗺️ כל היערות</button>
         <button class="btn ghost" id="end-menu">לתפריט 🏠</button>
       </div>`;
     show('screen-end');
     if (won) {
       burst(40);
-      $('end-next').onclick = () => { S.forest++; S.hearts = Math.min(MAX_HEARTS, S.hearts + 1); beginForest(); };
+      if (hasNext) $('end-next').onclick = () => { S.forest++; S.hearts = Math.min(MAX_HEARTS, S.hearts + 1); beginForest(); };
     } else {
       $('end-retry').onclick = () => { S.score = S.forestStartScore; S.hearts = MAX_HEARTS; S.streak = 0; beginForest(); };
     }
     $('end-menu').onclick = () => { renderStart(); show('screen-start'); };
+    $('end-forests').onclick = () => { sfx.click(); renderForests(); show('screen-forests'); };
   }
 
   // ---------- אפקטים ----------
@@ -713,6 +760,7 @@
     const active = document.querySelector('.screen.active');
     if (!active || active.id === 'screen-start') return false;
     if (active.id === 'screen-game') { $('btn-home').click(); return true; }
+    if (active.id === 'screen-end') { renderForests(); show('screen-forests'); return true; }
     renderStart(); show('screen-start');
     return true;
   };

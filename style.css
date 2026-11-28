@@ -76,6 +76,32 @@ h1 { margin: 4px 0 4px; font-size: 40px; font-weight: 900; color: var(--forest-7
 .age-desc { font-size: 14px; opacity: .95; }
 .best { margin-top: 14px; color: var(--muted); font-size: 15px; min-height: 20px; }
 
+/* ---------- בחירת יער ---------- */
+#screen-forests { background: linear-gradient(180deg, var(--forest-500), var(--forest-900)); padding-bottom: 24px; }
+.forests-head { display: flex; align-items: center; gap: 12px; padding: 14px 16px 6px; color: #fff; max-width: 920px; width: 100%; margin: 0 auto; }
+.forests-head h2 { margin: 0; font-size: 24px; }
+.forests-sub { font-size: 14px; opacity: .9; min-height: 18px; }
+.forest-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; padding: 10px 16px; max-width: 920px; width: 100%; margin: 0 auto; }
+.forest-card {
+  display: flex; align-items: stretch; border: none; padding: 0; border-radius: var(--radius); overflow: hidden;
+  background: var(--card); box-shadow: var(--shadow); text-align: right; font-family: inherit; color: var(--ink);
+  transition: transform .15s; -webkit-tap-highlight-color: transparent; min-height: 104px;
+}
+.forest-card:active { transform: scale(.98); }
+.forest-card.done { box-shadow: var(--shadow), inset 0 0 0 3px var(--good); }
+.forest-card:not(.locked):not(.done) { box-shadow: var(--shadow), inset 0 0 0 3px var(--accent); }
+.fc-scene { width: 96px; flex: none; display: flex; align-items: center; justify-content: center; }
+.fc-boss { font-size: 46px; filter: drop-shadow(0 3px 3px rgba(0,0,0,.3)); }
+.fc-body { flex: 1; display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; }
+.fc-num { font-size: 13px; color: var(--muted); font-weight: 700; }
+.fc-name { font-size: 19px; color: var(--forest-700); }
+.fc-level { font-size: 12px; letter-spacing: 1px; }
+.fc-status { font-size: 13px; color: var(--muted); }
+.forest-card.done .fc-status { color: var(--good); font-weight: 700; }
+.forest-card.locked { opacity: .8; }
+.forest-card.locked .fc-scene { filter: grayscale(.85) brightness(.85); }
+.forest-card.locked .fc-name { color: var(--muted); }
+
 /* ---------- HUD ---------- */
 .hud { background: var(--forest-700); color: #fff; padding: 8px 12px 10px; position: sticky; top: 0; z-index: 20; }
 .hud-row { display: flex; align-items: center; gap: 10px; }
