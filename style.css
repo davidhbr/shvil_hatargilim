@@ -74,6 +74,22 @@ h1 { margin: 4px 0 4px; font-size: 40px; font-weight: 900; color: var(--forest-7
 .age-num { font-size: 44px; font-weight: 900; line-height: 1; }
 .age-title { font-size: 20px; font-weight: 700; }
 .age-desc { font-size: 14px; opacity: .95; }
+.settings-btn { position: absolute; top: 12px; left: 12px; width: 44px; height: 44px; border: none; border-radius: 14px; background: #eef3ec; font-size: 22px; }
+.play-btn { width: 100%; font-size: 24px; padding: 16px 20px; margin-top: 18px; }
+.level-chip { margin-top: 12px; border: none; background: #eef3ec; color: var(--forest-700); border-radius: 999px; padding: 8px 16px; font: 500 15px 'Rubik', sans-serif; }
+.age-note { margin-top: 8px; font-size: 13px; color: var(--muted); }
+.modal.settings { text-align: center; }
+.modal.settings p { margin-bottom: 10px; }
+.set-label { font-weight: 700; color: var(--forest-700); margin: 12px 0 6px; }
+.set-levels { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.set-level { border: 3px solid #e3ece0; background: #fff; border-radius: 14px; padding: 10px 6px; font-family: inherit; display: flex; flex-direction: column; gap: 2px; color: var(--ink); }
+.set-level b { font-size: 20px; color: var(--forest-700); }
+.set-level small { font-size: 12px; color: var(--muted); }
+.set-level.on { border-color: var(--accent); background: #fff1e4; }
+.set-note { font-size: 12px; color: var(--muted); margin-top: 6px; }
+.set-toggle { border: 3px solid #e3ece0; background: #fff; border-radius: 14px; padding: 8px 18px; font: 700 16px 'Rubik', sans-serif; color: var(--forest-700); margin-bottom: 16px; }
+.set-toggle.on { border-color: var(--forest-300); }
+[hidden] { display: none !important; }
 .best { margin-top: 14px; color: var(--muted); font-size: 15px; min-height: 20px; }
 
 /* ---------- בחירת יער ---------- */

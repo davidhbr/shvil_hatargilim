@@ -22,6 +22,7 @@
   <section id="screen-start" class="screen active">
     <div class="start-bg"></div>
     <div class="start-card">
+      <button class="settings-btn" id="btn-settings" title="הגדרות" aria-label="הגדרות">⚙️</button>
       <div class="logo">🌲🧭🌳</div>
       <h1>שביל המספרים</h1>
       <p class="tagline">הרפתקה ביער הקסום — בכל צומת מחכה חידה, ורק מי שפותר ממשיך!</p>
@@ -29,6 +30,12 @@
       <h2>בחרו דמות</h2>
       <div class="avatars" id="avatars"></div>
 
+      <div id="play-area" hidden>
+        <button class="btn orange play-btn" id="btn-play">יוצאים להרפתקה! 🥾</button>
+        <button class="level-chip" id="level-chip"></button>
+      </div>
+
+      <div id="age-pick">
       <h2>בחרו רמה</h2>
       <div class="age-cards">
         <button class="age-card" data-age="11">
@@ -41,6 +48,8 @@
           <span class="age-title">גיל 13</span>
           <span class="age-desc">משוואות, יחס, פיתגורס, חזקות, מערכות משוואות ועוד</span>
         </button>
+      </div>
+      <div class="age-note">אפשר לשנות את הרמה בכל זמן ב-⚙️ הגדרות</div>
       </div>
       <div class="best" id="best"></div>
     </div>

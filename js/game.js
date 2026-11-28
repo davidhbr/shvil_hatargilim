@@ -46,7 +46,7 @@
 
   // ---------- מצב ----------
   const S = {
-    age: 11, avatar: store.get('avatar', '🧒'), sound: store.get('sound', true),
+    age: store.get('age', 11), avatar: store.get('avatar', '🧒'), sound: store.get('sound', true),
     forest: 0, score: 0, forestStartScore: 0, hearts: MAX_HEARTS, streak: 0,
     gems: 0, totalGems: store.get('gems', 0), feathers: 0,
     map: null, cur: null, visited: [], choices: [], phase: 'idle',
@@ -103,13 +103,53 @@
       };
       av.appendChild(b);
     });
+    // הרמה נבחרת פעם אחת (בפתיחה הראשונה) ואז נשמרת; שינוי — דרך ⚙️ הגדרות
+    const hasAge = store.get('age', null) != null;
+    $('age-pick').hidden = hasAge;
+    $('play-area').hidden = !hasAge;
+    if (hasAge) $('level-chip').innerHTML = `רמה: <b>גיל ${S.age}</b> · ⚙️ שינוי`;
     const b11 = store.get('best11', 0), b13 = store.get('best13', 0);
     $('best').innerHTML = `💎 ${S.totalGems} יהלומים` + ((b11 || b13) ? ` &nbsp;|&nbsp; 🏆 שיא: גיל 11 — ${b11} ⭐ · גיל 13 — ${b13} ⭐` : '');
   }
   function flashMsg(text) { $('best').innerHTML = text; setTimeout(renderStart, 3500); }
   document.querySelectorAll('.age-card').forEach(btn => {
-    btn.onclick = () => { sfx.click(); S.age = +btn.dataset.age; renderForests(); show('screen-forests'); };
+    btn.onclick = () => { sfx.click(); setAge(+btn.dataset.age); renderForests(); show('screen-forests'); };
   });
+  function setAge(a) { S.age = a; store.set('age', a); }
+  $('btn-play').onclick = () => { sfx.click(); renderForests(); show('screen-forests'); };
+  $('btn-settings').onclick = () => { sfx.click(); openSettings(); };
+  $('level-chip').onclick = () => { sfx.click(); openSettings(); };
+
+  // ---------- הגדרות ----------
+  function openSettings() {
+    if (document.querySelector('.modal-back')) return;
+    const back = document.createElement('div');
+    back.className = 'modal-back';
+    const paint = () => {
+      back.innerHTML = `<div class="modal settings">
+        <p>⚙️ הגדרות</p>
+        <div class="set-label">רמת התרגילים</div>
+        <div class="set-levels">
+          ${[[11, 'כפל, חילוק, שברים, אחוזים'], [13, 'משוואות, יחס, פיתגורס, חזקות']].map(([a, d]) =>
+            `<button class="set-level${S.age === a ? ' on' : ''}" data-age="${a}"><b>גיל ${a}</b><small>${d}</small></button>`).join('')}
+        </div>
+        <div class="set-note">לכל רמה יש התקדמות נפרדת ביערות</div>
+        <div class="set-label">צלילים</div>
+        <button class="set-toggle${S.sound ? ' on' : ''}" data-a="sound">${S.sound ? '🔊 פועלים' : '🔇 כבויים'}</button>
+        <div class="modal-actions"><button class="btn orange" data-a="close">סגירה ✔</button></div>
+      </div>`;
+    };
+    paint();
+    back.onclick = e => {
+      const t = e.target.closest('[data-age],[data-a]');
+      if (e.target === back || (t && t.dataset.a === 'close')) { back.remove(); renderStart(); return; }
+      if (!t) return;
+      if (t.dataset.age) { setAge(+t.dataset.age); sfx.click(); renderStart(); }
+      else if (t.dataset.a === 'sound') { S.sound = !S.sound; store.set('sound', S.sound); sfx.click(); }
+      paint();
+    };
+    document.body.appendChild(back);
+  }
 
   // ---------- התקדמות ובחירת יער ----------
   // נשמר לכל גיל בנפרד: כמה יערות פתוחים + השיא בכל יער

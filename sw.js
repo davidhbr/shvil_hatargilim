@@ -1,5 +1,5 @@
 // Service worker — offline cache. Bump VERSION on every release so players get the update.
-const VERSION = 'shvil-1.3';
+const VERSION = 'shvil-1.4';
 const FILES = [
   './', 'index.html', 'style.css', 'manifest.webmanifest',
   'js/questions.js', 'js/map.js', 'js/scene3d.js', 'js/game.js',
