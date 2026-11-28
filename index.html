@@ -107,7 +107,16 @@
   // PWA: offline service worker + back-button support (only when served over http/https; skipped in the APK / file://)
   if (/^https?:$/.test(location.protocol)) {
     if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+      const hadController = !!navigator.serviceWorker.controller;
+      window.addEventListener('load', () => navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
+        .then(r => r.update()).catch(() => {}));
+      // A new version took over: reload right away if we're on the start screen (never mid-game)
+      let reloaded = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!hadController || reloaded) return;
+        const active = document.querySelector('.screen.active');
+        if (active && active.id === 'screen-start' && !document.querySelector('.modal-back')) { reloaded = true; location.reload(); }
+      });
     }
     // Android back / swipe-back in the installed app: route to the in-game handler instead of closing.
     history.replaceState({ root: true }, '');
