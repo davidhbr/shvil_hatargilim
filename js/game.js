@@ -481,9 +481,9 @@
     S.attempts = 0;
     S.usedHint = false;
     S.busy = false;
-    S.stepTree = null; S.stepHist = []; S.stepSel = null; S.col = null;
+    S.stepTree = null; S.stepHist = []; S.stepSel = null; S.col = null; S.eq = null;
     const q = S.q;
-    const canSteps = !q.choices && q.expr && StepCalc.parse(q.expr, MathGen.parseAnswer);
+    const canSteps = !q.choices && ((q.eq && EqSteps.parse(q.eq)) || (q.expr && StepCalc.parse(q.expr, MathGen.parseAnswer)));
     const im = TOUCH ? 'none' : 'decimal';
     const answerUI = (q.choices
       ? `<div class="choices">${q.choices.map((c, i) => `<button class="choice" data-i="${i}">${c}</button>`).join('')}</div>`
@@ -589,6 +589,13 @@
   function toggleSteps() {
     const box = $('steps');
     if (!box.hidden) { box.hidden = true; $('btn-steps').classList.remove('on'); S.setTarget($('ans')); return; }
+    if (S.q.eq) {                                     // equations: line-by-line solving (EqSteps)
+      if (!S.eq) S.eq = { st: EqSteps.parse(S.q.eq), hist: [], pend: null, op: '-', x: false, val: '' };
+      box.hidden = false;
+      $('btn-steps').classList.add('on');
+      renderEq('בחרו צעד: פתיחת סוגריים, כינוס איברים, או פעולה על שני האגפים.<br><small>טיפ: לחיצה על איבר במשוואה מציעה איך להעביר אותו.</small>');
+      return;
+    }
     if (!S.stepTree) {
       S.stepTree = StepCalc.parse(S.q.expr, MathGen.parseAnswer); S.stepHist = []; S.stepSel = null; S.col = null;
       if (StepCalc.ready(S.stepTree)) S.stepSel = S.stepTree.id;   // a single operation → already selected
@@ -714,6 +721,153 @@
     S.stepTree = StepCalc.replace(t, S.stepSel, raw, MathGen.parseAnswer);
     S.stepSel = null; S.col = null;
     renderSteps(StepCalc.isNum(S.stepTree) ? '' : '✔ נכון! בחרו את הפעולה הבאה.', 'good');
+  }
+
+  // ---------- 🧮 משוואות שלב אחר שלב (EqSteps) ----------
+  // The player picks a move (expand / collect / an operation on both sides); the engine writes the next
+  // line with blanks; the player fills them. A wrong blank costs like a hint (stepPenalty), never hearts.
+  const rawOf = r => (r.d === 1 ? String(r.n) : `${r.n}/${r.d}`);
+  function eqSync() { const v = $('eq-v'); if (v && S.eq) S.eq.val = v.value; }
+  function renderEq(msg, kind = '') {
+    const E = S.eq, box = $('steps');
+    const sol = EqSteps.solved(E.st);
+    const hist = E.hist.slice(-4).map(h => `<div class="eq-line old" dir="ltr">${EqSteps.render(h)}</div>`).join('');
+    const opc = (op, sym) => `<button class="sop eq-opc eqb${E.op === op ? ' on' : ''}" data-op="${op}">${sym}</button>`;
+    let work = '';
+    if (E.pend) {
+      work = `${E.pend.written ? `<div class="eq-written" dir="ltr">${E.pend.written}</div>` : ''}
+        <div class="eq-tmpl" dir="ltr">${EqSteps.renderTmpl(E.pend.tmpl)}</div>
+        <div class="st-ask"><button class="btn small eqb" id="eq-ok">✔ בדיקה</button>
+          <button class="st-mini eqb" id="eq-cancel">ביטול הצעד</button></div>`;
+    } else if (!sol) {
+      const mv = (EqSteps.canExpand(E.st) ? '<button class="btn ghost small eqb" id="eq-exp">פתיחת סוגריים</button>' : '')
+        + (EqSteps.canCollect(E.st) ? '<button class="btn ghost small eqb" id="eq-col">כינוס איברים</button>' : '');
+      work = `${mv ? `<div class="eq-moves">${mv}</div>` : ''}
+        <div class="eq-lbl">פעולה על שני האגפים:</div>
+        <div class="eq-oprow" dir="ltr">${opc('+', '+')}${opc('-', '−')}${opc('*', '×')}${opc(':', '÷')}
+          <input id="eq-v" class="kt eqb" type="text" autocomplete="off" value="${E.val.replace(/"/g, '')}">
+          <button class="eq-xbtn eqb${E.x ? ' on' : ''}" id="eq-x" title="איבר עם x"><i>x</i></button>
+          <button class="btn small eqb" id="eq-go">✔</button></div>
+        <div class="eq-tipline"><button class="st-mini eqb" id="eq-tip">💡 מה עושים עכשיו?</button></div>`;
+    }
+    box.innerHTML = `
+      <div class="st-head"><b>🧮 פתרון שלב אחר שלב</b>
+        <span><button class="st-mini eqb" id="st-undo" ${E.hist.length || E.pend ? '' : 'disabled'} title="ביטול צעד">↶ ביטול</button>
+        <button class="st-mini" id="st-close" title="סגירה">✕</button></span></div>
+      <div class="eq-hist">${hist}</div>
+      <div class="st-expr eq-cur" dir="ltr">${EqSteps.render(E.st, !E.pend && !sol)}</div>
+      ${work}
+      <div class="st-msg ${kind}" id="st-msg">${msg || ''}</div>`;
+    box.querySelectorAll('input').forEach(i => i.setAttribute('inputmode', TOUCH ? 'none' : i.id === 'eq-v' ? 'text' : 'decimal'));
+    $('st-close').onclick = () => { eqSync(); toggleSteps(); };
+    $('st-undo').onclick = () => {
+      if (S.busy) return;
+      sfx.click();
+      if (E.pend) { E.pend = null; renderEq('הצעד בוטל.'); return; }
+      if (!E.hist.length) return;
+      E.st = E.hist.pop();
+      renderEq('השורה האחרונה בוטלה.');
+    };
+    box.querySelectorAll('.eterm').forEach(b => { b.onclick = () => eqTap(b.dataset.s, +b.dataset.i); });
+    box.querySelectorAll('.eq-opc').forEach(b => {
+      b.onclick = () => { eqSync(); E.op = b.dataset.op; if (E.op === '*' || E.op === ':') E.x = false; sfx.click(); renderEq(msg, kind); };
+    });
+    if ($('eq-exp')) $('eq-exp').onclick = () => eqMove({ kind: 'expand' });
+    if ($('eq-col')) $('eq-col').onclick = () => eqMove({ kind: 'collect' });
+    if ($('eq-x')) $('eq-x').onclick = () => {
+      eqSync();
+      if (E.op === '*' || E.op === ':') { renderEq('כופלים ומחלקים רק במספר (לא ב-x).', 'warn'); return; }
+      E.x = !E.x; sfx.click(); renderEq(msg, kind);
+    };
+    if ($('eq-tip')) $('eq-tip').onclick = () => {
+      const p = EqSteps.plan(E.st);
+      sfx.click();
+      if (p.move && p.move.kind === 'op') { E.op = p.move.op; E.val = rawOf(p.move.v); E.x = p.move.x; renderEq(`💡 ${p.tip}<br><small>מילאתי את הפעולה — לחצו ✔</small>`); }
+      else renderEq(`💡 ${p.tip}`);
+    };
+    if ($('eq-go')) {
+      const v = $('eq-v');
+      v.addEventListener('focus', () => S.setTarget(v));
+      v.addEventListener('keydown', e => { if (e.key === 'Enter') eqGo(); });
+      $('eq-go').onclick = eqGo;
+      S.setTarget(v);
+    }
+    if (E.pend) {
+      const bl = [...box.querySelectorAll('.eq-blank')];
+      bl.forEach((b, i) => {
+        b.addEventListener('focus', () => S.setTarget(b));
+        b.addEventListener('input', () => b.classList.remove('bad'));
+        b.addEventListener('keydown', e => { if (e.key === 'Enter') { if (bl[i + 1]) bl[i + 1].focus(); else eqCheck(); } });
+      });
+      $('eq-ok').onclick = eqCheck;
+      $('eq-cancel').onclick = () => { sfx.click(); E.pend = null; renderEq('הצעד בוטל.'); };
+      if (bl[0]) { S.setTarget(bl[0]); if (!TOUCH) bl[0].focus({ preventScroll: true }); }
+    }
+    if (!E.pend && !$('eq-go')) S.setTarget($('ans'));
+    if (sol && $('ans') && !S.busy) {
+      $('ans').value = rawOf(sol);
+      $('st-msg').className = 'st-msg good';
+      $('st-msg').innerHTML = `פתרתם את המשוואה! ${MathGen.M('<i>x</i> = ' + EqSteps.sfr(sol))} הועתק לתשובה — לחצו <b>בדיקה ✔</b>`;
+    }
+  }
+  function eqTap(s, i) {
+    if (S.busy) return;
+    const E = S.eq, m = EqSteps.tapMove(E.st, s, i);
+    if (!m) { renderEq('האיבר הזה כבר במקום הנכון 🙂'); return; }
+    if (m.kind !== 'op') { eqMove(m); return; }
+    sfx.click();
+    E.op = m.op; E.val = rawOf(m.v); E.x = m.x;
+    const what = m.op === '*' || m.op === ':' ? 'כדי להשאיר את x לבד' : 'כדי להעלים את האיבר הזה מהאגף שלו';
+    renderEq(`${what}: <b dir="ltr">${EqSteps.opHTML(m)}</b> לשני האגפים — לחצו ✔`);
+  }
+  function eqGo() {
+    if (S.busy) return;
+    eqSync();
+    const E = S.eq;
+    let raw = E.val.trim().replace(/\s+/g, ' '), x = E.x;
+    if (/x$/i.test(raw)) { x = true; raw = raw.replace(/\s*x$/i, ''); }
+    if (x && (raw === '' || raw === '-' || raw === '−')) raw += '1';
+    const v = MathGen.parseAnswer(raw);
+    if (!raw || !v) { renderEq('בחרו פעולה (+ − × ÷) וכתבו מספר, ואז ✔', 'warn'); return; }
+    if (x && (E.op === '*' || E.op === ':')) { renderEq('כופלים ומחלקים רק במספר (לא ב-x).', 'warn'); return; }
+    eqMove({ kind: 'op', op: E.op, v, x });
+  }
+  function eqMove(m) {
+    if (S.busy) return;
+    eqSync();
+    const E = S.eq, r = EqSteps.move(E.st, m);
+    if (r.err) { tone(260, 0.08, 'triangle', 0, 0.06); renderEq(r.err, 'warn'); return; }
+    sfx.click();
+    E.pend = r;
+    if (!EqSteps.blanks(r.tmpl).length) { eqAccept(); return; }   // nothing to compute (e.g. adding a new term)
+    renderEq(m.kind === 'expand' ? 'כפלו את המספר שלפני הסוגריים בכל איבר שבתוכם, וכתבו את התוצאות.'
+      : m.kind === 'collect' ? 'חברו את האיברים הדומים וכתבו את התוצאה.'
+      : 'חשבו וכתבו בכל ריבוע את התוצאה (מספר שלילי — עם מינוס, למשל <b dir="ltr">-3</b>).');
+  }
+  function eqCheck() {
+    if (S.busy) return;
+    const E = S.eq, want = EqSteps.blanks(E.pend.tmpl);
+    const bl = [...$('steps').querySelectorAll('.eq-blank')];
+    const vals = bl.map(b => MathGen.parseAnswer(b.value));
+    if (vals.some(v => !v)) { $('st-msg').className = 'st-msg warn'; $('st-msg').textContent = 'השלימו את כל הריבועים (מספר, שבר 3/4 או 0).'; return; }
+    const wrong = vals.map((v, i) => !(v.n === want[i].n && v.d === want[i].d));
+    bl.forEach((b, i) => b.classList.toggle('bad', wrong[i]));
+    if (wrong.some(w => w)) {
+      sfx.bad();
+      $('st-msg').className = 'st-msg bad';
+      $('st-msg').innerHTML = `יש תוצאה שגויה (מסומנת באדום) — תקנו ובדקו שוב.${stepPenalty()}`;
+      return;
+    }
+    eqAccept();
+  }
+  function eqAccept() {
+    const E = S.eq, before = EqSteps.score(E.st);
+    sfx.good();
+    E.hist.push(E.st);
+    E.st = EqSteps.finalize(E.pend.tmpl);
+    E.pend = null; E.val = '';
+    const helped = EqSteps.score(E.st) < before;
+    renderEq(helped ? '✔ נכון! מה הצעד הבא?' : '✔ החישוב נכון — אבל הצעד הזה לא קירב אותנו לפתרון 🤔 (אפשר ↶ לבטל)', helped ? 'good' : 'warn');
   }
 
   // ---------- ✏️ במאונך (calcul posé) ----------
@@ -917,7 +1071,7 @@
     const inp = $('ans');
     if (inp) inp.disabled = true;
     ['btn-check', 'btn-hint'].forEach(id => { const b = $(id); if (b) b.disabled = true; });
-    $('panel').querySelectorAll('.key, .choice, .sop, .snum, #st-ok, #step-in, #st-undo, #btn-steps, #btn-draft, .draft-line, #dr-new, .cell, #col-ok, #col-back, #st-col').forEach(b => { b.disabled = true; });
+    $('panel').querySelectorAll('.key, .choice, .sop, .snum, #st-ok, #step-in, #st-undo, #btn-steps, #btn-draft, .draft-line, #dr-new, .cell, #col-ok, #col-back, #st-col, .eqb').forEach(b => { b.disabled = true; });
   }
   function setActions(html) { $('actions').innerHTML = html; }
 

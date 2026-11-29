@@ -459,28 +459,39 @@ const MathGen = (() => {
     return s || '0';
   }
 
+  // ASCII form for EqSteps (q.eq): a·x + b
+  const linS = (a, b) => {
+    let s = a === 0 ? '' : a === 1 ? 'x' : a === -1 ? '-x' : `${a}x`;
+    if (b !== 0) s = s ? s + (b > 0 ? ` + ${b}` : ` - ${-b}`) : String(b);
+    return s || '0';
+  };
   g13.linEq = d => {
+    const q = linEq(d);
+    q.eq = q._eq; delete q._eq;
+    return q;
+  };
+  const linEq = d => {
     const x = d <= 1 ? ri(2, 20) : ri(-8, 14);
     if (d === 1) {
       if (Math.random() < 0.5) {
         const a = ri(2, 30);
-        return { topic: 'משוואות', text: `פתרו: ${M(`${X} + ${a} = ${x + a}`)}`, answer: R(x),
+        return { topic: 'משוואות', text: `פתרו: ${M(`${X} + ${a} = ${x + a}`)}`, answer: R(x), _eq: `x + ${a} = ${x + a}`,
           hint: `העבירו את ${a} לצד השני (מחסרים ${a} משני האגפים).`, solution: M(`${X} = ${x + a} − ${a} = ${x}`) };
       }
       const a = ri(2, 12);
-      return { topic: 'משוואות', text: `פתרו: ${M(`${a}${X} = ${a * x}`)}`, answer: R(x),
+      return { topic: 'משוואות', text: `פתרו: ${M(`${a}${X} = ${a * x}`)}`, answer: R(x), _eq: `${a}x = ${a * x}`,
         hint: `חלקו את שני האגפים ב-${a}.`, solution: M(`${X} = ${a * x} ÷ ${a} = ${x}`) };
     }
     if (d === 2) {
       const a = ri(2, 9), b = nz(-20, 20), c = a * x + b;
-      return { topic: 'משוואות', text: `פתרו: ${M(`${lin(a, b)} = ${num(c)}`)}`, answer: R(x),
+      return { topic: 'משוואות', text: `פתרו: ${M(`${lin(a, b)} = ${num(c)}`)}`, answer: R(x), _eq: `${linS(a, b)} = ${c}`,
         hint: 'קודם מעבירים את המספר החופשי לצד השני, אחר כך מחלקים במקדם של x.',
         solution: M(`${a}${X} = ${num(c)} ${b > 0 ? '−' : '+'} ${Math.abs(b)} = ${num(c - b)}`) + '<br>' + M(`${X} = ${num(c - b)} ÷ ${a} = ${num(x)}`) };
     }
     if (d === 3) {
       let a, c; do { a = ri(2, 9); c = ri(1, 9); } while (a === c);
       const b = nz(-15, 15), e = a * x + b - c * x;
-      return { topic: 'משוואות', text: `פתרו: ${M(`${lin(a, b)} = ${lin(c, e)}`)}`, answer: R(x),
+      return { topic: 'משוואות', text: `פתרו: ${M(`${lin(a, b)} = ${lin(c, e)}`)}`, answer: R(x), _eq: `${linS(a, b)} = ${linS(c, e)}`,
         hint: 'אספו את כל האיקסים לצד אחד ואת המספרים לצד השני.',
         solution: M(`${lin(a, 0)} − ${lin(c, 0)} = ${num(e)} − ${par(b)}`) + '<br>' + M(`${lin(a - c, 0)} = ${num(e - b)}`) + '<br>' + M(`${X} = ${num(x)}`) };
     }
@@ -489,20 +500,21 @@ const MathGen = (() => {
       const b = nz(-6, 6), e = nz(-6, 6), f = a * (x + b) - c * (x - e);
       const left = `${a}(${lin(1, b)})`, right = `${c}(${lin(1, -e)})${f === 0 ? '' : f > 0 ? ` + ${f}` : ` − ${-f}`}`;
       return { topic: 'משוואות', text: `פתרו: ${M(`${left} = ${right}`)}`, answer: R(x),
+        _eq: `${a}(${linS(1, b)}) = ${c}(${linS(1, -e)})${f === 0 ? '' : f > 0 ? ` + ${f}` : ` - ${-f}`}`,
         hint: 'פתחו סוגריים (כפלו את המספר שבחוץ בכל איבר בפנים), ואז אספו איברים.',
         solution: M(`${lin(a, a * b)} = ${lin(c, -c * e + f)}`) + '<br>' + M(`${lin(a - c, 0)} = ${num(-c * e + f - a * b)}`) + '<br>' + M(`${X} = ${num(x)}`) };
     }
     // d === 5
     if (Math.random() < 0.5) {
       const a = ri(2, 6), k = ri(-5, 9), xx = a * k, b = nz(-10, 10), c = k + b;
-      return { topic: 'משוואות', text: `פתרו: ${M(`${F(X, a)} ${b > 0 ? '+' : '−'} ${Math.abs(b)} = ${num(c)}`)}`, answer: R(xx),
+      return { topic: 'משוואות', text: `פתרו: ${M(`${F(X, a)} ${b > 0 ? '+' : '−'} ${Math.abs(b)} = ${num(c)}`)}`, answer: R(xx), _eq: `x/${a} ${b > 0 ? '+' : '-'} ${Math.abs(b)} = ${c}`,
         hint: `העבירו את ${Math.abs(b)} לצד השני, ואז כפלו ב-${a}.`,
         solution: M(`${F(X, a)} = ${num(k)}`) + '<br>' + M(`${X} = ${num(k)} × ${a} = ${num(xx)}`) };
     }
     const a = ri(2, 8), b = nz(-12, 12);
     let c; do { c = ri(-20, 25); } while ((c - b) % a === 0);
     const ans = R(c - b, a);
-    return { topic: 'משוואות', text: `פתרו: ${M(`${lin(a, b)} = ${num(c)}`)}<div class="note">התשובה יכולה להיות שבר — כתבו למשל 7/2</div>`, answer: ans,
+    return { topic: 'משוואות', text: `פתרו: ${M(`${lin(a, b)} = ${num(c)}`)}<div class="note">התשובה יכולה להיות שבר — כתבו למשל 7/2</div>`, answer: ans, _eq: `${linS(a, b)} = ${c}`,
       hint: 'אותו דבר כמו תמיד — רק שהתשובה לא יוצאת שלמה.',
       solution: M(`${a}${X} = ${num(c - b)}`) + '<br>' + M(`${X} = ${F(num(c - b), a)} = ${ansHTML(ans)}`) };
   };

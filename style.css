@@ -426,3 +426,35 @@ h1 { margin: 4px 0 4px; font-size: 40px; font-weight: 900; color: var(--forest-7
 .colgrid.div .crow.house .cc.sym { border-right: 3px solid var(--forest-700); justify-content: flex-end; padding-right: 8px; box-sizing: border-box; font-size: 22px; }
 .rem-wrap .cell.rem { position: absolute; left: -9px; top: 8px; width: 17px; height: 19px; font-size: 11px; border-radius: 5px; z-index: 1; background: #fff; }
 .st-col-actions { display: flex; justify-content: center; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+/* ---------- 🧮 משוואות שלב אחר שלב (EqSteps) ---------- */
+.eq-hist { text-align: center; }
+.eq-line.old { font-size: 17px; color: var(--muted); line-height: 1.9; }
+.eq-cur { margin-top: 4px; }
+.eqs { font-weight: 700; color: var(--forest-700); }
+.eterm {
+  border: none; background: #fff; font: inherit; color: inherit; padding: 0 6px; margin: 0 1px; border-radius: 10px;
+  box-shadow: 0 2px 0 #cfdccb, inset 0 0 0 2px #e3ece0; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+.eterm:active { background: #ffe9b8; }
+.eq-written { text-align: center; font-size: 19px; color: var(--muted); margin: 2px 0; line-height: 2; }
+.eq-add { color: var(--accent); font-weight: 700; }
+.eq-tmpl { text-align: center; font-size: 24px; font-weight: 600; line-height: 2.4; }
+.eq-blank {
+  width: 56px; font: 700 19px 'Rubik', sans-serif; padding: 3px 4px; border-radius: 10px; border: 3px solid #cfe3d3;
+  outline: none; text-align: center; direction: ltr; background: #fff; vertical-align: middle;
+}
+.eq-blank.bad { border-color: var(--bad); background: #fdecea; color: var(--bad); }
+.eq-moves { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 8px 0 2px; }
+.eq-lbl { text-align: center; font-size: 14px; color: var(--muted); margin-top: 8px; }
+.eq-oprow { display: flex; gap: 6px; justify-content: center; align-items: center; flex-wrap: wrap; margin-top: 4px; }
+.eq-opc { min-width: 38px; height: 38px; font-size: 22px; }
+.eq-opc.on { background: #ffe9b8; box-shadow: 0 2px 0 #e5c983, inset 0 0 0 2px var(--accent); }
+#eq-v {
+  width: 76px; font: 700 20px 'Rubik', sans-serif; padding: 5px 6px; border-radius: 12px; border: 3px solid #cfe3d3;
+  outline: none; text-align: center; direction: ltr; background: #fff;
+}
+.eq-xbtn { border: 2px dashed #cfdccb; background: #fff; border-radius: 10px; height: 38px; min-width: 38px; font: 600 22px 'Rubik', serif; color: var(--muted); }
+.eq-xbtn.on { border-style: solid; border-color: var(--accent); background: #fff4e6; color: var(--forest-900); }
+.eq-tipline { text-align: center; margin-top: 8px; }
+.eterm:disabled, .eqb:disabled { opacity: .6; }
